@@ -28,6 +28,7 @@ namespace SiagaGempaVR
         [SerializeField] private EvacuationManager evacuationManager;
         [SerializeField] private HazardSwitchInteractable gasSwitch;
         [SerializeField] private HazardSwitchInteractable mcbSwitch;
+        [SerializeField] private VirtualDoorInteractable bedroomDoor;
         [SerializeField] private VirtualDoorInteractable doorInteractable;
         [SerializeField] private Transform bodyPivot;
         [SerializeField] private TMP_Text dialogueText;
@@ -44,20 +45,20 @@ namespace SiagaGempaVR
         private Quaternion wakeEndRot;
         private float wakeLerp;
 
-        // Waypoint kamar -> ruang keluarga -> depan pintu evakuasi -> halaman Titik Kumpul Aman
+        // Waypoint kamar (Z > 3) -> pintu kamar (X -2.2, Z 3.0) -> ruang tengah -> depan pintu evakuasi -> Titik Kumpul
         private readonly Vector3[] toDoorWaypoints =
         {
-            new Vector3(-5.5f, 0f, -0.4f),
-            new Vector3(-4.0f, 0f, -0.4f),
-            new Vector3(-1.2f, 0f, -1.6f),
-            new Vector3(1.85f, 0f, -1.6f)
+            new Vector3(-2.2f, 0f, 4.4f),
+            new Vector3(-2.2f, 0f, 3.0f),
+            new Vector3(-1.4f, 0f, -0.8f),
+            new Vector3(1.4f, 0f, -1.1f)
         };
 
         private readonly Vector3[] toOutsideWaypoints =
         {
-            new Vector3(2.5f, 0f, -1.6f),
-            new Vector3(3.6f, 0f, -1.6f),
-            new Vector3(5.2f, 0f, -1.0f)
+            new Vector3(1.4f, 0f, -2.2f),
+            new Vector3(1.6f, 0f, -3.6f),
+            new Vector3(2.3f, 0f, -4.3f)
         };
 
         private int wpIndex;
@@ -73,7 +74,14 @@ namespace SiagaGempaVR
         private void Start()
         {
             if (evacuationManager == null) evacuationManager = EvacuationManager.Instance;
-            if (doorInteractable == null) doorInteractable = FindFirstObjectByType<VirtualDoorInteractable>();
+            if (doorInteractable == null || bedroomDoor == null)
+            {
+                foreach (var d in FindObjectsByType<VirtualDoorInteractable>(FindObjectsSortMode.None))
+                {
+                    if (d.gameObject.name.Contains("Evakuasi")) doorInteractable = d;
+                    else if (d.gameObject.name.Contains("Kamar")) bedroomDoor = d;
+                }
+            }
             if (gasSwitch == null || mcbSwitch == null)
             {
                 foreach (var sw in FindObjectsByType<HazardSwitchInteractable>(FindObjectsSortMode.None))
@@ -107,9 +115,13 @@ namespace SiagaGempaVR
 
             if (mgr != null) mgr.WakeUpMother();
 
-            // Pindahkan root ke lantai samping kasur secara halus saat bangun
+            // Pindahkan root ke lantai samping kasur & buka pintu kamar jika tertutup
             wakeStartPos = transform.position;
-            wakeEndPos = new Vector3(-5.6f, 0f, -0.8f);
+            wakeEndPos = new Vector3(-3.3f, 0f, 5.2f);
+            if (bedroomDoor != null && !bedroomDoor.IsOpen)
+            {
+                bedroomDoor.ToggleDoor();
+            }
             wakeStartRot = bodyPivot.localRotation;
             wakeEndRot = Quaternion.Euler(0f, 90f, 0f);
             wakeLerp = 0f;
