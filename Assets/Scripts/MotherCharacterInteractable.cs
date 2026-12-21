@@ -44,20 +44,20 @@ namespace SiagaGempaVR
         private Quaternion wakeEndRot;
         private float wakeLerp;
 
-        // Waypoint dalam rumah -> pintu -> luar Titik Kumpul
+        // Waypoint kamar -> ruang keluarga -> depan pintu evakuasi -> halaman Titik Kumpul Aman
         private readonly Vector3[] toDoorWaypoints =
         {
-            new Vector3(-5.8f, 0f, -0.7f),
-            new Vector3(-4.0f, 0f, -0.7f),
-            new Vector3(0.5f, 0f, -0.7f),
-            new Vector3(2.85f, 0f, -0.65f)
+            new Vector3(-5.5f, 0f, -0.4f),
+            new Vector3(-4.0f, 0f, -0.4f),
+            new Vector3(-1.2f, 0f, -1.6f),
+            new Vector3(1.85f, 0f, -1.6f)
         };
 
         private readonly Vector3[] toOutsideWaypoints =
         {
-            new Vector3(3.6f, 0f, 0.0f),
-            new Vector3(4.8f, 0f, 0.0f),
-            new Vector3(6.1f, 0f, 0.65f)
+            new Vector3(2.5f, 0f, -1.6f),
+            new Vector3(3.6f, 0f, -1.6f),
+            new Vector3(5.2f, 0f, -1.0f)
         };
 
         private int wpIndex;
@@ -109,7 +109,7 @@ namespace SiagaGempaVR
 
             // Pindahkan root ke lantai samping kasur secara halus saat bangun
             wakeStartPos = transform.position;
-            wakeEndPos = new Vector3(-6.1f, 0f, -0.45f);
+            wakeEndPos = new Vector3(-5.6f, 0f, -0.8f);
             wakeStartRot = bodyPivot.localRotation;
             wakeEndRot = Quaternion.Euler(0f, 90f, 0f);
             wakeLerp = 0f;

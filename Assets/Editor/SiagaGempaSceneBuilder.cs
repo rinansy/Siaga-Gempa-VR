@@ -15,9 +15,9 @@ using UnityEngine.XR.Interaction.Toolkit.UI;
 namespace SiagaGempaVR.Editor
 {
     /// <summary>
-    /// Generator scene 1-klik untuk membangun lingkungan rumah 3D bergaya stylized lengkap
-    /// (Ruang Keluarga, Dapur, Pintu Evakuasi, Halaman Titik Kumpul, Tas Siaga, Senter, Kompor+LPG,
-    /// Panel MCB, NPC Petugas Siaga, dan Menu VR) beserta seluruh 6 interaksi VR.
+    /// Generator scene 1-klik SiagaGempa VR yang disesuaikan 100% dengan rancangan isometrik 4 zona:
+    /// Kamar Tidur (kiri), Ruang Keluarga + Smart TV & Meja P3K/Tas (tengah), Dapur + Kompor/MCB (kanan-atas),
+    /// serta Pintu Evakuasi (EXIT) menuju Halaman Titik Kumpul Aman (kanan-bawah).
     /// Menu Unity: SiagaGempa VR > Generate Prototype Scene.
     /// </summary>
     public static class SiagaGempaSceneBuilder
@@ -31,17 +31,14 @@ namespace SiagaGempaVR.Editor
             urpLit = isURP
                 ? (Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"))
                 : Shader.Find("Standard");
+
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
 
-            // Atur pencahayaan hangat
-            RenderSettings.ambientLight = new Color(0.58f, 0.6f, 0.64f);
-            GameObject lightObj = new GameObject("Lampu_Ruangan_PointLight");
-            lightObj.transform.position = new Vector3(0f, 2.75f, 0f);
-            Light ptLight = lightObj.AddComponent<Light>();
-            ptLight.type = LightType.Point;
-            ptLight.range = 12f;
-            ptLight.intensity = 2.2f;
-            ptLight.color = new Color(1f, 0.96f, 0.88f);
+            // Pencahayaan hangat merata di 3 ruangan
+            RenderSettings.ambientLight = new Color(0.60f, 0.62f, 0.65f);
+            CreateRoomLight("Lampu_RuangKeluarga_Light", new Vector3(-0.8f, 2.75f, 0.2f), 11f, 2.1f);
+            CreateRoomLight("Lampu_KamarTidur_Light", new Vector3(-6.2f, 2.75f, -0.6f), 9f, 1.8f);
+            CreateRoomLight("Lampu_Dapur_Light", new Vector3(3.3f, 2.75f, 2.4f), 9f, 1.8f);
 
             // 0. XR Interaction Manager & EventSystem
             GameObject xrMgrObj = new GameObject("XR Interaction Manager");
@@ -51,81 +48,93 @@ namespace SiagaGempaVR.Editor
             eventSysObj.AddComponent<EventSystem>();
             eventSysObj.AddComponent<XRUIInputModule>();
 
-            // Material prosedural (lantai keramik, kayu, rumput)
-            Material matFloorTile = CreateCheckerMaterial(new Color(0.92f, 0.90f, 0.86f), new Color(0.84f, 0.82f, 0.78f), 12);
-            Material matKitchenTile = CreateCheckerMaterial(new Color(0.88f, 0.91f, 0.93f), new Color(0.80f, 0.84f, 0.87f), 8);
-            Material matGrass = CreateCheckerMaterial(new Color(0.32f, 0.56f, 0.28f), new Color(0.28f, 0.50f, 0.24f), 10);
-            Material matWall = CreateMat(new Color(0.95f, 0.94f, 0.90f), 0.1f);
-            Material matTrim = CreateMat(new Color(0.35f, 0.26f, 0.18f), 0.25f);
-            Material matWood = CreateMat(new Color(0.55f, 0.36f, 0.20f), 0.3f);
-            Material matDarkWood = CreateMat(new Color(0.38f, 0.24f, 0.14f), 0.35f);
-            Material matMetal = CreateMat(new Color(0.72f, 0.75f, 0.78f), 0.75f, 0.6f);
-            Material matSofa = CreateMat(new Color(0.28f, 0.36f, 0.45f), 0.1f);
+            // Material prosedural sesuai desain isometrik
+            Material matFloorTile = CreateCheckerMaterial(new Color(0.93f, 0.90f, 0.85f), new Color(0.86f, 0.82f, 0.76f), 10);
+            Material matBedroomWood = CreateCheckerMaterial(new Color(0.74f, 0.58f, 0.42f), new Color(0.68f, 0.52f, 0.36f), 8);
+            Material matGrass = CreateCheckerMaterial(new Color(0.34f, 0.58f, 0.28f), new Color(0.29f, 0.52f, 0.24f), 10);
+            Material matWall = CreateMat(new Color(0.96f, 0.93f, 0.87f), 0.1f);
+            Material matTrim = CreateMat(new Color(0.45f, 0.32f, 0.20f), 0.25f);
+            Material matWood = CreateMat(new Color(0.66f, 0.48f, 0.30f), 0.3f);
+            Material matDarkWood = CreateMat(new Color(0.44f, 0.30f, 0.18f), 0.35f);
+            Material matMetal = CreateMat(new Color(0.74f, 0.77f, 0.80f), 0.75f, 0.6f);
+            Material matSofa = CreateMat(new Color(0.62f, 0.62f, 0.64f), 0.1f);
+            Material matYellow = CreateMat(new Color(0.96f, 0.80f, 0.12f), 0.2f);
 
-            // 1. INTERAKSI 5: Lantai Dalam (Ruang Keluarga + Kamar Tidur) & Halaman Luar (TeleportationArea)
-            GameObject lantaiRumah = CreateBoxMat("Lantai_Rumah", new Vector3(0f, -0.05f, 0f), new Vector3(8f, 0.1f, 8f), matFloorTile);
-            lantaiRumah.AddComponent<TeleportationArea>();
-
-            Material matBedroomFloor = CreateCheckerMaterial(new Color(0.68f, 0.52f, 0.36f), new Color(0.62f, 0.46f, 0.31f), 8);
-            GameObject lantaiKamar = CreateBoxMat("Lantai_Kamar_Tidur", new Vector3(-6.5f, -0.05f, 0f), new Vector3(5f, 0.1f, 8f), matBedroomFloor);
+            // ==================== 1. LANTAI 4 ZONA (TELEPORTATION AREA) ====================
+            // Kamar Tidur (kiri: X -8.5..-4.0, Z -3.5..+2.0)
+            GameObject lantaiKamar = CreateBoxMat("Lantai_Kamar_Tidur", new Vector3(-6.25f, -0.05f, -0.75f), new Vector3(4.5f, 0.1f, 5.5f), matBedroomWood);
             lantaiKamar.AddComponent<TeleportationArea>();
 
-            // Lampu hangat tambahan di Kamar Tidur
-            GameObject bedLightObj = new GameObject("Lampu_Kamar_PointLight");
-            bedLightObj.transform.position = new Vector3(-6.5f, 2.75f, 0f);
-            Light bedLight = bedLightObj.AddComponent<Light>();
-            bedLight.type = LightType.Point;
-            bedLight.range = 10f;
-            bedLight.intensity = 1.9f;
-            bedLight.color = new Color(1f, 0.94f, 0.84f);
+            // Ruang Keluarga (tengah: X -4.0..+2.8, Z -3.5..+2.8)
+            GameObject lantaiTengah = CreateBoxMat("Lantai_Ruang_Keluarga", new Vector3(-0.6f, -0.05f, -0.35f), new Vector3(6.8f, 0.1f, 6.3f), matFloorTile);
+            lantaiTengah.AddComponent<TeleportationArea>();
 
-            // Lantai aksen dapur
-            CreateBoxMat("Lantai_Dapur_Aksen", new Vector3(2.2f, 0.005f, 2.2f), new Vector3(3.4f, 0.01f, 3.4f), matKitchenTile);
+            // Dapur (kanan atas, stepped back: X +1.5..+5.5, Z +0.6..+4.2)
+            GameObject lantaiDapur = CreateBoxMat("Lantai_Dapur", new Vector3(3.5f, -0.05f, 2.4f), new Vector3(4.0f, 0.1f, 3.6f), matFloorTile);
+            lantaiDapur.AddComponent<TeleportationArea>();
 
-            // Halaman luar + rumput + trotoar beton
-            GameObject halamanRumput = CreateBoxMat("Halaman_TitikKumpul", new Vector3(7.5f, -0.05f, 0f), new Vector3(7f, 0.1f, 9f), matGrass);
+            // Halaman Luar & Titik Kumpul Aman (kanan bawah: X +2.8..+8.6, Z -4.2..+0.6)
+            GameObject halamanRumput = CreateBoxMat("Halaman_TitikKumpul", new Vector3(5.7f, -0.05f, -1.8f), new Vector3(5.8f, 0.1f, 4.8f), matGrass);
             halamanRumput.AddComponent<TeleportationArea>();
-            CreateBoxMat("Beton_TitikKumpul", new Vector3(6.8f, 0.01f, 0f), new Vector3(3.4f, 0.02f, 3.4f), CreateMat(new Color(0.76f, 0.76f, 0.74f), 0.1f));
 
-            // Garis kuning kotak Titik Kumpul
-            Material matYellow = CreateMat(new Color(0.95f, 0.78f, 0.12f), 0.2f);
-            CreateBoxMat("Garis_TK_1", new Vector3(6.8f, 0.025f, 1.35f), new Vector3(2.7f, 0.01f, 0.12f), matYellow);
-            CreateBoxMat("Garis_TK_2", new Vector3(6.8f, 0.025f, -1.35f), new Vector3(2.7f, 0.01f, 0.12f), matYellow);
-            CreateBoxMat("Garis_TK_3", new Vector3(5.45f, 0.025f, 0f), new Vector3(0.12f, 0.01f, 2.7f), matYellow);
-            CreateBoxMat("Garis_TK_4", new Vector3(8.15f, 0.025f, 0f), new Vector3(0.12f, 0.01f, 2.7f), matYellow);
+            // Teras tangga keluar + pelat beton Titik Kumpul + garis kotak kuning
+            CreateBoxMat("Teras_Pintu", new Vector3(3.15f, 0.02f, -1.6f), new Vector3(0.65f, 0.08f, 1.35f), CreateMat(new Color(0.80f, 0.80f, 0.78f), 0.1f));
+            CreateBoxMat("Beton_TitikKumpul", new Vector3(5.5f, 0.01f, -1.6f), new Vector3(3.1f, 0.02f, 2.9f), CreateMat(new Color(0.76f, 0.76f, 0.74f), 0.1f));
+            CreateBoxMat("Garis_TK_1", new Vector3(5.5f, 0.025f, -0.45f), new Vector3(2.4f, 0.01f, 0.10f), matYellow);
+            CreateBoxMat("Garis_TK_2", new Vector3(5.5f, 0.025f, -2.75f), new Vector3(2.4f, 0.01f, 0.10f), matYellow);
+            CreateBoxMat("Garis_TK_3", new Vector3(4.3f, 0.025f, -1.6f), new Vector3(0.10f, 0.01f, 2.4f), matYellow);
+            CreateBoxMat("Garis_TK_4", new Vector3(6.7f, 0.025f, -1.6f), new Vector3(0.10f, 0.01f, 2.4f), matYellow);
 
-            // Papan Rambu TITIK KUMPUL + Pohon dekoratif
-            BuildAssemblySign(new Vector3(8.3f, 0f, 1.6f));
-            BuildStylizedTree(new Vector3(9.5f, 0f, -3.2f));
-            BuildStylizedTree(new Vector3(9.8f, 0f, 3.2f));
+            BuildAssemblySign(new Vector3(6.85f, 0f, -0.35f));
+            BuildStylizedTree(new Vector3(7.6f, 0f, 0.1f));
+            BuildStylizedTree(new Vector3(7.8f, 0f, -3.2f));
+            BuildStylizedTree(new Vector3(3.2f, 0f, -3.6f));
 
-            // 2. Dinding Rumah Diperluas (13m x 8m: Kamar Tidur + Ruang Keluarga + Dapur)
+            // ==================== 2. STRUKTUR DINDING (LAYOUT STEPPED SESUAI GAMBAR) ====================
             GameObject wallsRoot = new GameObject("Struktur_Rumah");
-            CreateBoxMat("Dinding_Belakang", new Vector3(-2.5f, 1.55f, 4f), new Vector3(13.2f, 3.1f, 0.2f), matWall, wallsRoot.transform);
-            CreateBoxMat("Dinding_Kiri_Kamar", new Vector3(-9f, 1.55f, 0f), new Vector3(0.2f, 3.1f, 8f), matWall, wallsRoot.transform);
-            CreateBoxMat("Dinding_Depan", new Vector3(-2.5f, 1.55f, -4f), new Vector3(13.2f, 3.1f, 0.2f), matWall, wallsRoot.transform);
-            CreateBoxMat("Dinding_Kanan_Atas", new Vector3(4f, 1.55f, 2.25f), new Vector3(0.2f, 3.1f, 3.5f), matWall, wallsRoot.transform);
-            CreateBoxMat("Dinding_Kanan_Bawah", new Vector3(4f, 1.55f, -2.25f), new Vector3(0.2f, 3.1f, 3.5f), matWall, wallsRoot.transform);
-            CreateBoxMat("Dinding_Atas_Pintu", new Vector3(4f, 2.6f, 0f), new Vector3(0.2f, 1.0f, 1.1f), matWall, wallsRoot.transform);
-            CreateBoxMat("Plafon_Atap", new Vector3(-2.5f, 3.12f, 0f), new Vector3(13.2f, 0.12f, 8.2f), CreateMat(new Color(0.96f, 0.96f, 0.96f), 0.05f), wallsRoot.transform);
 
-            // Sekat pemisah Ruang Keluarga & Kamar Tidur (di X = -4, dengan bukaan pintu lebar di Z: -1.5..+0.1)
-            CreateBoxMat("Sekat_Kamar_Atas", new Vector3(-4f, 1.55f, 2.05f), new Vector3(0.18f, 3.1f, 3.9f), matWall, wallsRoot.transform);
-            CreateBoxMat("Sekat_Kamar_Bawah", new Vector3(-4f, 1.55f, -2.75f), new Vector3(0.18f, 3.1f, 2.5f), matWall, wallsRoot.transform);
-            CreateBoxMat("Sekat_Kamar_Header", new Vector3(-4f, 2.62f, -0.7f), new Vector3(0.18f, 0.96f, 1.6f), matWall, wallsRoot.transform);
-            CreateBoxMat("Kusen_Kamar_L", new Vector3(-4f, 1.08f, -1.48f), new Vector3(0.22f, 2.16f, 0.08f), matDarkWood, wallsRoot.transform);
-            CreateBoxMat("Kusen_Kamar_R", new Vector3(-4f, 1.08f, 0.08f), new Vector3(0.22f, 2.16f, 0.08f), matDarkWood, wallsRoot.transform);
-            CreateBoxMat("Kusen_Kamar_Top", new Vector3(-4f, 2.14f, -0.7f), new Vector3(0.22f, 0.08f, 1.64f), matDarkWood, wallsRoot.transform);
-            CreateFloatingLabel(wallsRoot.transform, new Vector3(-3.86f, 2.38f, -0.7f), "KAMAR TIDUR", 0.0018f, Quaternion.Euler(0f, -90f, 0f));
+            // Dinding Kamar Tidur
+            CreateBoxMat("Dinding_Kamar_Kiri", new Vector3(-8.5f, 1.55f, -0.75f), new Vector3(0.2f, 3.1f, 5.7f), matWall, wallsRoot.transform);
+            CreateBoxMat("Dinding_Kamar_Belakang", new Vector3(-6.25f, 1.55f, 2.0f), new Vector3(4.7f, 3.1f, 0.2f), matWall, wallsRoot.transform);
+            CreateBoxMat("Dinding_Kamar_Depan", new Vector3(-6.25f, 1.55f, -3.5f), new Vector3(4.7f, 3.1f, 0.2f), matWall, wallsRoot.transform);
 
-            // Sekat pemisah Ruang Keluarga & Dapur
-            CreateBoxMat("Sekat_Dapur", new Vector3(0.55f, 1.55f, 2.35f), new Vector3(0.16f, 3.1f, 3.1f), matWall, wallsRoot.transform);
+            // Sekat Kamar Tidur <-> Ruang Keluarga (X = -4.0, bukaan pintu lebar di Z: -1.1..+0.3)
+            CreateBoxMat("Sekat_Kamar_Atas", new Vector3(-4.0f, 1.55f, 1.55f), new Vector3(0.18f, 3.1f, 2.5f), matWall, wallsRoot.transform);
+            CreateBoxMat("Sekat_Kamar_Bawah", new Vector3(-4.0f, 1.55f, -2.3f), new Vector3(0.18f, 3.1f, 2.4f), matWall, wallsRoot.transform);
+            CreateBoxMat("Sekat_Kamar_Header", new Vector3(-4.0f, 2.62f, -0.4f), new Vector3(0.18f, 0.96f, 1.4f), matWall, wallsRoot.transform);
+            CreateBoxMat("Kusen_Kamar_L", new Vector3(-4.0f, 1.08f, -1.08f), new Vector3(0.22f, 2.16f, 0.08f), matWood, wallsRoot.transform);
+            CreateBoxMat("Kusen_Kamar_R", new Vector3(-4.0f, 1.08f, 0.28f), new Vector3(0.22f, 2.16f, 0.08f), matWood, wallsRoot.transform);
+            CreateBoxMat("Kusen_Kamar_Top", new Vector3(-4.0f, 2.14f, -0.4f), new Vector3(0.22f, 0.08f, 1.44f), matWood, wallsRoot.transform);
+            CreateFloatingLabel(wallsRoot.transform, new Vector3(-3.86f, 2.38f, -0.4f), "KAMAR TIDUR", 0.0018f, Quaternion.Euler(0f, -90f, 0f));
 
-            // Jendela Kamar Tidur & Dapur
-            BuildWindow(new Vector3(-8.88f, 1.65f, 0f), Quaternion.Euler(0f, 90f, 0f), matTrim, wallsRoot.transform);
-            BuildWindow(new Vector3(2.2f, 1.75f, 3.88f), Quaternion.identity, matTrim, wallsRoot.transform);
+            // Dinding Ruang Keluarga
+            CreateBoxMat("Dinding_Tengah_Depan", new Vector3(-0.6f, 1.55f, -3.5f), new Vector3(7.0f, 3.1f, 0.2f), matWall, wallsRoot.transform);
+            CreateBoxMat("Dinding_Tengah_Belakang", new Vector3(-1.25f, 1.55f, 2.8f), new Vector3(5.7f, 3.1f, 0.2f), matWall, wallsRoot.transform);
 
-            // 3. GameManager
+            // Sekat Ruang Keluarga <-> Dapur (dinding belakang Smart TV di X = +1.5, Z = +0.6..+2.8; akses lebar ke dapur di Z = -0.6..+0.6)
+            CreateBoxMat("Sekat_TV_Dapur", new Vector3(1.5f, 1.55f, 1.7f), new Vector3(0.18f, 3.1f, 2.2f), matWall, wallsRoot.transform);
+
+            // Dinding Kanan Ruang Keluarga dengan bukaan Pintu Evakuasi (X = +2.8, pintu di Z = -2.1..-1.1)
+            CreateBoxMat("Dinding_Kanan_Pintu_Atas", new Vector3(2.8f, 1.55f, -0.25f), new Vector3(0.2f, 3.1f, 1.7f), matWall, wallsRoot.transform);
+            CreateBoxMat("Dinding_Kanan_Pintu_Bawah", new Vector3(2.8f, 1.55f, -2.8f), new Vector3(0.2f, 3.1f, 1.4f), matWall, wallsRoot.transform);
+            CreateBoxMat("Dinding_Atas_Pintu", new Vector3(2.8f, 2.6f, -1.6f), new Vector3(0.2f, 1.0f, 1.05f), matWall, wallsRoot.transform);
+
+            // Dinding Dapur (stepped kanan atas: X +1.5..+5.5, Z +0.6..+4.2)
+            CreateBoxMat("Dinding_Dapur_KiriAtas", new Vector3(1.5f, 1.55f, 3.5f), new Vector3(0.2f, 3.1f, 1.4f), matWall, wallsRoot.transform);
+            CreateBoxMat("Dinding_Dapur_Belakang", new Vector3(3.5f, 1.55f, 4.2f), new Vector3(4.2f, 3.1f, 0.2f), matWall, wallsRoot.transform);
+            CreateBoxMat("Dinding_Dapur_Kanan", new Vector3(5.5f, 1.55f, 2.4f), new Vector3(0.2f, 3.1f, 3.8f), matWall, wallsRoot.transform);
+            CreateBoxMat("Dinding_Dapur_Depan", new Vector3(4.15f, 1.55f, 0.6f), new Vector3(2.9f, 3.1f, 0.2f), matWall, wallsRoot.transform);
+
+            // Plafon 3 Zona
+            CreateBoxMat("Plafon_Kamar", new Vector3(-6.25f, 3.12f, -0.75f), new Vector3(4.7f, 0.12f, 5.7f), CreateMat(new Color(0.96f, 0.96f, 0.96f), 0.05f), wallsRoot.transform);
+            CreateBoxMat("Plafon_Tengah", new Vector3(-0.6f, 3.12f, -0.35f), new Vector3(7.0f, 0.12f, 6.5f), CreateMat(new Color(0.96f, 0.96f, 0.96f), 0.05f), wallsRoot.transform);
+            CreateBoxMat("Plafon_Dapur", new Vector3(3.5f, 3.12f, 2.4f), new Vector3(4.2f, 0.12f, 3.8f), CreateMat(new Color(0.96f, 0.96f, 0.96f), 0.05f), wallsRoot.transform);
+
+            // Jendela (Kamar Tidur & Dapur)
+            BuildWindow(new Vector3(-8.38f, 1.65f, -0.75f), Quaternion.Euler(0f, 90f, 0f), matTrim, wallsRoot.transform);
+            BuildWindow(new Vector3(3.5f, 1.75f, 4.08f), Quaternion.identity, matTrim, wallsRoot.transform);
+
+            // ==================== 3. GAME MANAGER ====================
             GameObject gm = new GameObject("GameManager");
             EarthquakeSimulator quakeSim = gm.AddComponent<EarthquakeSimulator>();
             EvacuationManager evacMgr = gm.AddComponent<EvacuationManager>();
@@ -133,37 +142,32 @@ namespace SiagaGempaVR.Editor
             AudioSource quakeAudio = gm.AddComponent<AudioSource>();
             quakeAudio.spatialBlend = 1f;
 
-            // 4. Furnitur Ruang Keluarga (Sofa, Smart TV 65" tepat di depan sofa, Karpet, Lampu Gantung, Meja Pelindung)
-            BuildSofa(new Vector3(-1.2f, 0f, -2.6f), matSofa, matDarkWood);
-            BuildTVCabinet(new Vector3(-1.2f, 0f, 3.35f), matDarkWood, matMetal, Quaternion.Euler(0f, 90f, 0f));
-            CreateBoxMat("Karpet_RuangKeluarga", new Vector3(-1.2f, 0.008f, -0.5f), new Vector3(3.2f, 0.012f, 2.6f), CreateMat(new Color(0.76f, 0.72f, 0.66f), 0.05f));
-
-            // 4b. Ruangan Kamar Tidur + Tempat Tidur + Lemari + Karakter Ibu (Interaksi Karakter 3D)
+            // ==================== 4. ZONA KAMAR TIDUR + KARAKTER IBU ====================
             Transform ibuTarget = BuildBedroomAndMother(matWood, matDarkWood, matMetal, evacMgr);
 
-            // Lampu gantung plafon dengan HingeJoint (berayun saat gempa!)
-            Rigidbody lampRb = BuildHangingLamp(new Vector3(-1.2f, 3.05f, -0.2f), matMetal);
+            // ==================== 5. ZONA RUANG KELUARGA (SESUAI GAMBAR!) ====================
+            // Sofa menghadap +X langsung ke arah Smart TV & Meja
+            BuildSofa(new Vector3(-2.35f, 0f, 1.45f), matSofa, matDarkWood, Quaternion.Euler(0f, 90f, 0f));
 
-            // Meja Pelindung (Kayu Kokoh + ShelterTrigger)
-            GameObject meja = BuildSturdyTable(new Vector3(-1.2f, 0f, -0.2f), matWood, matDarkWood, out ShelterZoneDetector shelterDetector);
+            // Smart TV 65" di dinding sekat dapur (X = 1.15, Z = 1.65) menghadap -X ke arah Sofa
+            BuildTVCabinet(new Vector3(1.12f, 0f, 1.65f), matWood, matMetal, Quaternion.Euler(0f, 180f, 0f));
 
-            // 5. INTERAKSI 1: Mengambil & Memindahkan Objek (Kotak P3K -> Tas Siaga Bencana)
-            GameObject tasSiaga = BuildEmergencyBackpack(new Vector3(-1.55f, 0.88f, -0.2f), evacMgr);
-            GameObject kotakP3k = BuildFirstAidKit(new Vector3(-0.65f, 0.88f, -0.15f), tasSiaga.transform, evacMgr);
+            // Karpet & Lampu Gantung Plafon (HingeJoint)
+            CreateBoxMat("Karpet_RuangKeluarga", new Vector3(-0.75f, 0.008f, 1.55f), new Vector3(3.0f, 0.012f, 2.4f), CreateMat(new Color(0.84f, 0.80f, 0.74f), 0.05f));
+            Rigidbody lampRb = BuildHangingLamp(new Vector3(-0.75f, 3.05f, 1.55f), matMetal);
 
-            // 6. INTERAKSI 2: Zona Dapur & Tombol Virtual (Kompor Gas + Tabung LPG, Panel MCB, & Alarm Gempa)
-            BuildKitchenArea(
-                matDarkWood, matMetal,
-                out HazardSwitchInteractable gasSwitch,
-                out HazardSwitchInteractable mcbSwitch,
-                out Transform komporBtnTransform,
-                out Transform mcbBtnTransform
-            );
+            // Meja Tengah (antara Sofa & Smart TV) berisi Kotak P3K & Tas Siaga Bencana
+            GameObject meja = BuildCoffeeTable(new Vector3(-0.75f, 0f, 1.55f), matWood, matDarkWood);
+            GameObject tasSiaga = BuildEmergencyBackpack(new Vector3(-0.65f, 0.62f, 1.15f), evacMgr);
+            GameObject kotakP3k = BuildFirstAidKit(new Vector3(-0.80f, 0.62f, 1.90f), tasSiaga.transform, evacMgr);
 
-            // Tombol Uji Gempa Manual di dinding kiri (label menghadap ke dalam ruangan, tidak nabrak tembok!)
+            // Rak Buku + 4 Buku Berwarna + Vas Keramik di samping pintu kamar (X = -3.65, Z = 1.65)
+            Rigidbody[] dynamicRbs = BuildBookshelfAndProps(new Vector3(-3.62f, 0f, 1.65f), matWood, lampRb);
+
+            // Tombol Uji Gempa di dinding depan dekat pintu kamar
             GameObject tombolAlarm = CreateVirtualButton(
                 "Tombol_Alarm_Gempa",
-                new Vector3(-3.82f, 1.35f, 1.45f),
+                new Vector3(-3.82f, 1.35f, -2.2f),
                 null,
                 "UJI GEMPA",
                 Quaternion.Euler(0f, -90f, 0f),
@@ -172,28 +176,34 @@ namespace SiagaGempaVR.Editor
             VirtualButtonInteractable alarmBtn = tombolAlarm.GetComponent<VirtualButtonInteractable>();
             UnityEventTools.AddPersistentListener(alarmBtn.onButtonPressed, quakeSim.TriggerEarthquake);
 
-            // 7. INTERAKSI 3: Membuka Pintu Virtual (Pintu Evakuasi + Kusen + Gagang + Rambu EXIT)
-            VirtualDoorInteractable doorInteract = BuildEvacuationDoor(new Vector3(4f, 0f, 0f), matWood, matDarkWood, matMetal);
+            // ==================== 6. ZONA DAPUR (KOMPOR GAS + LPG + PANEL MCB) ====================
+            BuildKitchenArea(
+                matWood, matMetal,
+                out HazardSwitchInteractable gasSwitch,
+                out HazardSwitchInteractable mcbSwitch,
+                out Transform komporBtnTransform,
+                out Transform mcbBtnTransform
+            );
 
-            // 8. Rak Buku & Objek Dinamis (Buku berwarna + Vas yang jatuh saat gempa)
-            Rigidbody[] dynamicRbs = BuildBookshelfAndProps(new Vector3(-3.45f, 0f, 2.55f), matWood, lampRb);
+            // ==================== 7. PINTU EVAKUASI (EXIT) ====================
+            VirtualDoorInteractable doorInteract = BuildEvacuationDoor(new Vector3(2.8f, 0f, -1.6f), matWood, matDarkWood, matMetal);
 
-            // 9. INTERAKSI 4: Memilih Menu VR (World Space Canvas)
-            CreateVRMenus(uiCtrl, out GameObject briefingPanel, out GameObject warningPanel, out GameObject scorePanel,
+            // ==================== 8. MENU SMART TV & PAPAN SKOR ====================
+            CreateVRMenus(uiCtrl, out GameObject briefingPanel, out GameObject scorePanel,
                 out TMP_Text diffText, out TMP_Text scoreText, out TMP_Text timeText);
 
-            // 10. Trigger Titik Kumpul Aman
+            // ==================== 9. TRIGGER TITIK KUMPUL AMAN ====================
             GameObject assemblyZone = new GameObject("Titik_Kumpul_Trigger");
-            assemblyZone.transform.position = new Vector3(6.8f, 1f, 0f);
+            assemblyZone.transform.position = new Vector3(5.5f, 1f, -1.6f);
             BoxCollider assemblyCol = assemblyZone.AddComponent<BoxCollider>();
             assemblyCol.isTrigger = true;
-            assemblyCol.size = new Vector3(2.8f, 2f, 2.8f);
+            assemblyCol.size = new Vector3(2.6f, 2f, 2.6f);
             AssemblyPointTrigger assemblyTrig = assemblyZone.AddComponent<AssemblyPointTrigger>();
             SerializedObject soAsm = new SerializedObject(assemblyTrig);
             soAsm.FindProperty("evacuationManager").objectReferenceValue = evacMgr;
             soAsm.ApplyModifiedPropertiesWithoutUndo();
 
-            // 11. Panah Petunjuk Objektif 3D Dinamis (7 langkah)
+            // ==================== 10. PANAH PETUNJUK 3D & MISSION CHECKLIST HUD ====================
             BuildObjectivePointer(
                 evacMgr, gasSwitch, mcbSwitch, doorInteract,
                 briefingPanel.transform.parent,
@@ -206,10 +216,11 @@ namespace SiagaGempaVR.Editor
                 assemblyZone.transform
             );
 
-            // 11b. Mission Checklist HUD (5 langkah) di pojok kanan atas layar
             BuildMissionChecklistHUD(evacMgr, gasSwitch, mcbSwitch);
 
-            // 12. Hubungkan Semua Referensi ke GameManager
+            // ==================== 11. HUBUNGKAN REFERENSI GAME MANAGER ====================
+            Light mainRoomLight = GameObject.Find("Lampu_RuangKeluarga_Light").GetComponent<Light>();
+
             SerializedObject soQuake = new SerializedObject(quakeSim);
             SerializedProperty propsProp = soQuake.FindProperty("dynamicProps");
             propsProp.arraySize = dynamicRbs.Length;
@@ -218,7 +229,7 @@ namespace SiagaGempaVR.Editor
                 propsProp.GetArrayElementAtIndex(i).objectReferenceValue = dynamicRbs[i];
             }
             soQuake.FindProperty("roomVisualRoot").objectReferenceValue = wallsRoot.transform;
-            soQuake.FindProperty("roomLight").objectReferenceValue = ptLight;
+            soQuake.FindProperty("roomLight").objectReferenceValue = mainRoomLight;
             soQuake.FindProperty("earthquakeAudioSource").objectReferenceValue = quakeAudio;
             soQuake.ApplyModifiedPropertiesWithoutUndo();
 
@@ -232,7 +243,6 @@ namespace SiagaGempaVR.Editor
             soUI.FindProperty("evacuationManager").objectReferenceValue = evacMgr;
             soUI.FindProperty("earthquakeSimulator").objectReferenceValue = quakeSim;
             soUI.FindProperty("briefingPanel").objectReferenceValue = briefingPanel;
-            soUI.FindProperty("quakeWarningPanel").objectReferenceValue = warningPanel;
             soUI.FindProperty("scoreboardPanel").objectReferenceValue = scorePanel;
             soUI.FindProperty("difficultyText").objectReferenceValue = diffText;
             soUI.FindProperty("scoreText").objectReferenceValue = scoreText;
@@ -244,34 +254,31 @@ namespace SiagaGempaVR.Editor
                 AssetDatabase.CreateFolder("Assets", "Scenes");
             }
             EditorSceneManager.SaveScene(scene, "Assets/Scenes/MainSimulation.unity");
-            Debug.Log("Scene 3D SiagaGempa VR (model multi-part + 6 interaksi VR lengkap) berhasil dibuat!");
+            Debug.Log("Scene SiagaGempa VR (layout 4 zona sesuai rancangan isometrik) berhasil dibuat!");
         }
 
-        // ==================== BUILDER MODEL 3D ====================
+        // ==================== BUILDER RUANGAN & OBJEK ====================
 
-        private static GameObject BuildSturdyTable(Vector3 pos, Material topMat, Material legMat, out ShelterZoneDetector detector)
+        private static void CreateRoomLight(string name, Vector3 pos, float range, float intensity)
         {
-            GameObject meja = new GameObject("Meja_Pelindung");
+            GameObject obj = new GameObject(name);
+            obj.transform.position = pos;
+            Light l = obj.AddComponent<Light>();
+            l.type = LightType.Point;
+            l.range = range;
+            l.intensity = intensity;
+            l.color = new Color(1f, 0.95f, 0.86f);
+        }
+
+        private static GameObject BuildCoffeeTable(Vector3 pos, Material topMat, Material legMat)
+        {
+            GameObject meja = new GameObject("Meja_Tengah");
             meja.transform.position = pos;
-
-            // Daun meja + bingkai
-            CreateBoxMat("Daun_Meja", pos + new Vector3(0f, 0.80f, 0f), new Vector3(1.85f, 0.08f, 1.15f), topMat, meja.transform);
-            CreateBoxMat("Rangka_Meja", pos + new Vector3(0f, 0.73f, 0f), new Vector3(1.65f, 0.07f, 0.95f), legMat, meja.transform);
-            CreateBoxMat("Kaki_1", pos + new Vector3(-0.8f, 0.38f, 0.45f), new Vector3(0.09f, 0.76f, 0.09f), legMat, meja.transform);
-            CreateBoxMat("Kaki_2", pos + new Vector3(0.8f, 0.38f, 0.45f), new Vector3(0.09f, 0.76f, 0.09f), legMat, meja.transform);
-            CreateBoxMat("Kaki_3", pos + new Vector3(-0.8f, 0.38f, -0.45f), new Vector3(0.09f, 0.76f, 0.09f), legMat, meja.transform);
-            CreateBoxMat("Kaki_4", pos + new Vector3(0.8f, 0.38f, -0.45f), new Vector3(0.09f, 0.76f, 0.09f), legMat, meja.transform);
-
-            // Penanda zona aman di bawah meja
-            CreateBoxMat("Zona_Berlindung_Marker", pos + new Vector3(0f, 0.016f, 0f), new Vector3(1.45f, 0.006f, 0.85f), CreateMat(new Color(0.24f, 0.65f, 0.34f), 0.1f), meja.transform);
-
-            GameObject shelterTrigger = new GameObject("ShelterTrigger");
-            shelterTrigger.transform.SetParent(meja.transform, false);
-            shelterTrigger.transform.localPosition = new Vector3(0f, 0.4f, 0f);
-            BoxCollider col = shelterTrigger.AddComponent<BoxCollider>();
-            col.isTrigger = true;
-            col.size = new Vector3(1.55f, 0.75f, 0.95f);
-            detector = shelterTrigger.AddComponent<ShelterZoneDetector>();
+            CreateBoxMat("Daun_Meja", pos + new Vector3(0f, 0.56f, 0f), new Vector3(0.95f, 0.08f, 1.45f), topMat, meja.transform);
+            CreateBoxMat("Kaki_1", pos + new Vector3(-0.38f, 0.27f, 0.62f), new Vector3(0.08f, 0.54f, 0.08f), legMat, meja.transform);
+            CreateBoxMat("Kaki_2", pos + new Vector3(0.38f, 0.27f, 0.62f), new Vector3(0.08f, 0.54f, 0.08f), legMat, meja.transform);
+            CreateBoxMat("Kaki_3", pos + new Vector3(-0.38f, 0.27f, -0.62f), new Vector3(0.08f, 0.54f, 0.08f), legMat, meja.transform);
+            CreateBoxMat("Kaki_4", pos + new Vector3(0.38f, 0.27f, -0.62f), new Vector3(0.08f, 0.54f, 0.08f), legMat, meja.transform);
             return meja;
         }
 
@@ -283,21 +290,19 @@ namespace SiagaGempaVR.Editor
             mainCol.size = new Vector3(0.36f, 0.44f, 0.24f);
             mainCol.center = new Vector3(0f, 0.22f, 0f);
 
-            Material matRed = CreateMat(new Color(0.78f, 0.18f, 0.16f), 0.2f);
-            Material matDark = CreateMat(new Color(0.18f, 0.18f, 0.2f), 0.2f);
+            Material matRed = CreateMat(new Color(0.80f, 0.18f, 0.16f), 0.2f);
+            Material matDark = CreateMat(new Color(0.18f, 0.18f, 0.20f), 0.2f);
             Material matWhite = CreateMat(Color.white, 0.1f);
 
-            // Badan tas + saku depan + gagang + tali ransel + logo palang P3K
             CreateVisualPart(PrimitiveType.Cube, "Badan_Tas", bag.transform, new Vector3(0f, 0.22f, 0f), new Vector3(0.34f, 0.40f, 0.18f), matRed);
             CreateVisualPart(PrimitiveType.Cube, "Saku_Depan", bag.transform, new Vector3(0f, 0.14f, 0.11f), new Vector3(0.26f, 0.20f, 0.07f), matDark);
             CreateVisualPart(PrimitiveType.Cube, "Gagang_Atas", bag.transform, new Vector3(0f, 0.44f, 0f), new Vector3(0.14f, 0.04f, 0.04f), matDark);
             CreateVisualPart(PrimitiveType.Cube, "Tali_Kiri", bag.transform, new Vector3(-0.10f, 0.22f, -0.10f), new Vector3(0.05f, 0.34f, 0.03f), matDark);
             CreateVisualPart(PrimitiveType.Cube, "Tali_Kanan", bag.transform, new Vector3(0.10f, 0.22f, -0.10f), new Vector3(0.05f, 0.34f, 0.03f), matDark);
-            // Emblem Palang Putih (P3K/Siaga)
             CreateVisualPart(PrimitiveType.Cube, "Palang_H", bag.transform, new Vector3(0f, 0.15f, 0.148f), new Vector3(0.10f, 0.03f, 0.01f), matWhite);
             CreateVisualPart(PrimitiveType.Cube, "Palang_V", bag.transform, new Vector3(0f, 0.15f, 0.148f), new Vector3(0.03f, 0.10f, 0.01f), matWhite);
 
-            CreateFloatingLabel(bag.transform, new Vector3(0f, 0.56f, 0f), "TAS SIAGA", 0.0018f);
+            CreateFloatingLabel(bag.transform, new Vector3(0f, 0.56f, 0f), "TAS SIAGA", 0.0016f);
 
             GrabbableItemInteractable grab = bag.AddComponent<GrabbableItemInteractable>();
             SerializedObject so = new SerializedObject(grab);
@@ -319,15 +324,12 @@ namespace SiagaGempaVR.Editor
             Material matRed = CreateMat(new Color(0.84f, 0.14f, 0.14f), 0.35f);
             Material matLatch = CreateMat(new Color(0.70f, 0.72f, 0.75f), 0.7f, 0.6f);
 
-            // Bodi kotak P3K putih + pegangan merah + pengunci + palang merah (+) di atas & depan
             CreateVisualPart(PrimitiveType.Cube, "Bodi_P3K", kit.transform, new Vector3(0f, 0.09f, 0f), new Vector3(0.28f, 0.16f, 0.20f), matWhite);
             CreateVisualPart(PrimitiveType.Cube, "Gagang_P3K", kit.transform, new Vector3(0f, 0.19f, 0f), new Vector3(0.11f, 0.03f, 0.03f), matRed);
             CreateVisualPart(PrimitiveType.Cube, "Kunci_L", kit.transform, new Vector3(-0.08f, 0.11f, -0.102f), new Vector3(0.03f, 0.04f, 0.015f), matLatch);
             CreateVisualPart(PrimitiveType.Cube, "Kunci_R", kit.transform, new Vector3(0.08f, 0.11f, -0.102f), new Vector3(0.03f, 0.04f, 0.015f), matLatch);
-            // Palang merah di tutup atas
             CreateVisualPart(PrimitiveType.Cube, "Palang_Atas_H", kit.transform, new Vector3(0f, 0.172f, 0f), new Vector3(0.11f, 0.008f, 0.032f), matRed);
             CreateVisualPart(PrimitiveType.Cube, "Palang_Atas_V", kit.transform, new Vector3(0f, 0.172f, 0f), new Vector3(0.032f, 0.008f, 0.11f), matRed);
-            // Palang merah di sisi depan
             CreateVisualPart(PrimitiveType.Cube, "Palang_Depan_H", kit.transform, new Vector3(0f, 0.085f, -0.103f), new Vector3(0.09f, 0.026f, 0.008f), matRed);
             CreateVisualPart(PrimitiveType.Cube, "Palang_Depan_V", kit.transform, new Vector3(0f, 0.085f, -0.103f), new Vector3(0.026f, 0.09f, 0.008f), matRed);
 
@@ -343,17 +345,18 @@ namespace SiagaGempaVR.Editor
             return kit;
         }
 
-        private static void BuildSofa(Vector3 pos, Material fabricMat, Material woodMat)
+        private static void BuildSofa(Vector3 pos, Material fabricMat, Material woodMat, Quaternion? rot = null)
         {
             GameObject sofa = new GameObject("Sofa_RuangKeluarga");
             sofa.transform.position = pos;
-            CreateBoxMat("Dudukan_Sofa", pos + new Vector3(0f, 0.28f, 0f), new Vector3(2.1f, 0.26f, 0.85f), fabricMat, sofa.transform);
-            CreateBoxMat("Sandaran_Sofa", pos + new Vector3(0f, 0.64f, -0.32f), new Vector3(2.1f, 0.55f, 0.22f), fabricMat, sofa.transform);
-            CreateBoxMat("Sandaran_Tangan_L", pos + new Vector3(-0.96f, 0.44f, 0f), new Vector3(0.18f, 0.44f, 0.85f), fabricMat, sofa.transform);
-            CreateBoxMat("Sandaran_Tangan_R", pos + new Vector3(0.96f, 0.44f, 0f), new Vector3(0.18f, 0.44f, 0.85f), fabricMat, sofa.transform);
-            CreateBoxMat("Bantal_1", pos + new Vector3(-0.55f, 0.48f, -0.14f), new Vector3(0.38f, 0.30f, 0.14f), CreateMat(new Color(0.84f, 0.78f, 0.68f), 0.1f), sofa.transform);
-            CreateBoxMat("Bantal_2", pos + new Vector3(0.55f, 0.48f, -0.14f), new Vector3(0.38f, 0.30f, 0.14f), CreateMat(new Color(0.84f, 0.78f, 0.68f), 0.1f), sofa.transform);
-            CreateBoxMat("Dasar_Kayu_Sofa", pos + new Vector3(0f, 0.10f, 0f), new Vector3(2.0f, 0.12f, 0.78f), woodMat, sofa.transform);
+            if (rot.HasValue) sofa.transform.rotation = rot.Value;
+            CreateVisualPart(PrimitiveType.Cube, "Dudukan_Sofa", sofa.transform, new Vector3(0f, 0.28f, 0f), new Vector3(2.0f, 0.26f, 0.82f), fabricMat);
+            CreateVisualPart(PrimitiveType.Cube, "Sandaran_Sofa", sofa.transform, new Vector3(0f, 0.62f, -0.30f), new Vector3(2.0f, 0.54f, 0.22f), fabricMat);
+            CreateVisualPart(PrimitiveType.Cube, "Sandaran_Tangan_L", sofa.transform, new Vector3(-0.92f, 0.44f, 0f), new Vector3(0.18f, 0.44f, 0.82f), fabricMat);
+            CreateVisualPart(PrimitiveType.Cube, "Sandaran_Tangan_R", sofa.transform, new Vector3(0.92f, 0.44f, 0f), new Vector3(0.18f, 0.44f, 0.82f), fabricMat);
+            CreateVisualPart(PrimitiveType.Cube, "Bantal_1", sofa.transform, new Vector3(-0.52f, 0.48f, -0.14f), new Vector3(0.36f, 0.28f, 0.14f), CreateMat(new Color(0.86f, 0.80f, 0.70f), 0.1f));
+            CreateVisualPart(PrimitiveType.Cube, "Bantal_2", sofa.transform, new Vector3(0.52f, 0.48f, -0.14f), new Vector3(0.36f, 0.28f, 0.14f), CreateMat(new Color(0.86f, 0.80f, 0.70f), 0.1f));
+            CreateVisualPart(PrimitiveType.Cube, "Dasar_Kayu_Sofa", sofa.transform, new Vector3(0f, 0.10f, 0f), new Vector3(1.92f, 0.12f, 0.74f), woodMat);
         }
 
         private static void BuildTVCabinet(Vector3 pos, Material woodMat, Material metalMat, Quaternion? rot = null)
@@ -361,8 +364,8 @@ namespace SiagaGempaVR.Editor
             GameObject tvUnit = new GameObject("Meja_TV_dan_Televisi");
             tvUnit.transform.position = pos;
             if (rot.HasValue) tvUnit.transform.rotation = rot.Value;
-            CreateVisualPart(PrimitiveType.Cube, "Kabinet_TV", tvUnit.transform, new Vector3(0f, 0.28f, 0f), new Vector3(0.52f, 0.56f, 2.15f), woodMat);
-            CreateVisualPart(PrimitiveType.Cube, "Stand_TV", tvUnit.transform, new Vector3(0f, 0.66f, 0f), new Vector3(0.18f, 0.20f, 0.52f), metalMat);
+            CreateVisualPart(PrimitiveType.Cube, "Kabinet_TV", tvUnit.transform, new Vector3(0f, 0.28f, 0f), new Vector3(0.50f, 0.56f, 2.05f), woodMat);
+            CreateVisualPart(PrimitiveType.Cube, "Stand_TV", tvUnit.transform, new Vector3(0f, 0.66f, 0f), new Vector3(0.16f, 0.20f, 0.50f), metalMat);
             CreateVisualPart(PrimitiveType.Cube, "Frame_TV", tvUnit.transform, new Vector3(0f, 1.38f, 0f), new Vector3(0.08f, 1.18f, 1.94f), CreateMat(new Color(0.09f, 0.09f, 0.11f), 0.45f));
             CreateVisualPart(PrimitiveType.Cube, "Layar_TV", tvUnit.transform, new Vector3(0.045f, 1.38f, 0f), new Vector3(0.01f, 1.06f, 1.82f), CreateMat(new Color(0.12f, 0.15f, 0.20f), 0.85f));
         }
@@ -371,68 +374,65 @@ namespace SiagaGempaVR.Editor
         {
             GameObject bedroom = new GameObject("Zona_Kamar_Tidur");
 
-            // 1. Tempat Tidur (Rangka kayu, headboard, kasur putih, selimut biru lembut, 2 bantal)
+            // Tempat Tidur (kepala di dinding kiri X = -8.4)
             GameObject bed = new GameObject("Tempat_Tidur");
             bed.transform.SetParent(bedroom.transform, false);
-            bed.transform.position = new Vector3(-7.3f, 0f, 0.6f);
+            bed.transform.position = new Vector3(-7.05f, 0f, -1.0f);
 
-            CreateVisualPart(PrimitiveType.Cube, "Rangka_Kasur", bed.transform, new Vector3(0f, 0.22f, 0f), new Vector3(2.2f, 0.28f, 1.75f), darkWoodMat);
-            CreateVisualPart(PrimitiveType.Cube, "Headboard", bed.transform, new Vector3(-1.05f, 0.68f, 0f), new Vector3(0.12f, 1.05f, 1.82f), darkWoodMat);
-            CreateVisualPart(PrimitiveType.Cube, "Kasur_Putih", bed.transform, new Vector3(0.04f, 0.45f, 0f), new Vector3(2.05f, 0.22f, 1.62f), CreateMat(new Color(0.96f, 0.96f, 0.95f), 0.1f));
-            CreateVisualPart(PrimitiveType.Cube, "Selimut_Biru", bed.transform, new Vector3(0.28f, 0.48f, 0f), new Vector3(1.52f, 0.23f, 1.66f), CreateMat(new Color(0.32f, 0.52f, 0.72f), 0.1f));
-            CreateVisualPart(PrimitiveType.Cube, "Bantal_1", bed.transform, new Vector3(-0.74f, 0.62f, -0.38f), new Vector3(0.36f, 0.14f, 0.60f), CreateMat(Color.white, 0.1f));
-            CreateVisualPart(PrimitiveType.Cube, "Bantal_2", bed.transform, new Vector3(-0.74f, 0.62f, 0.38f), new Vector3(0.36f, 0.14f, 0.60f), CreateMat(Color.white, 0.1f));
+            CreateVisualPart(PrimitiveType.Cube, "Rangka_Kasur", bed.transform, new Vector3(0f, 0.22f, 0f), new Vector3(2.2f, 0.28f, 1.72f), woodMat);
+            CreateVisualPart(PrimitiveType.Cube, "Headboard", bed.transform, new Vector3(-1.05f, 0.68f, 0f), new Vector3(0.12f, 1.05f, 1.78f), woodMat);
+            CreateVisualPart(PrimitiveType.Cube, "Kasur_Putih", bed.transform, new Vector3(0.04f, 0.45f, 0f), new Vector3(2.05f, 0.22f, 1.60f), CreateMat(new Color(0.96f, 0.96f, 0.95f), 0.1f));
+            CreateVisualPart(PrimitiveType.Cube, "Selimut_Biru", bed.transform, new Vector3(0.28f, 0.48f, 0f), new Vector3(1.52f, 0.23f, 1.64f), CreateMat(new Color(0.32f, 0.52f, 0.72f), 0.1f));
+            CreateVisualPart(PrimitiveType.Cube, "Bantal_1", bed.transform, new Vector3(-0.74f, 0.62f, -0.36f), new Vector3(0.36f, 0.14f, 0.58f), CreateMat(Color.white, 0.1f));
+            CreateVisualPart(PrimitiveType.Cube, "Bantal_2", bed.transform, new Vector3(-0.74f, 0.62f, 0.36f), new Vector3(0.36f, 0.14f, 0.58f), CreateMat(Color.white, 0.1f));
 
-            // 2. Meja Nakas & Lampu Tidur di samping tempat tidur
+            // Meja Nakas & Lampu Tidur di samping kasur
             GameObject nakas = new GameObject("Meja_Nakas_Lampu");
             nakas.transform.SetParent(bedroom.transform, false);
-            nakas.transform.position = new Vector3(-8.1f, 0f, -0.78f);
+            nakas.transform.position = new Vector3(-7.9f, 0f, -2.3f);
             CreateVisualPart(PrimitiveType.Cube, "Bodi_Nakas", nakas.transform, new Vector3(0f, 0.28f, 0f), new Vector3(0.50f, 0.56f, 0.50f), woodMat);
             CreateVisualPart(PrimitiveType.Cylinder, "Tiang_LampuTidur", nakas.transform, new Vector3(0f, 0.68f, 0f), new Vector3(0.04f, 0.12f, 0.04f), metalMat);
             CreateVisualPart(PrimitiveType.Cylinder, "Kap_LampuTidur", nakas.transform, new Vector3(0f, 0.84f, 0f), new Vector3(0.24f, 0.11f, 0.24f), CreateMat(new Color(0.98f, 0.90f, 0.70f), 0.4f));
 
-            // 3. Lemari Pakaian Kayu di sudut belakang kamar
+            // Lemari Pakaian di sudut belakang kanan kamar (sesuai gambar!)
             GameObject lemari = new GameObject("Lemari_Pakaian");
             lemari.transform.SetParent(bedroom.transform, false);
-            lemari.transform.position = new Vector3(-6.4f, 0f, 3.45f);
-            CreateVisualPart(PrimitiveType.Cube, "Bodi_Lemari", lemari.transform, new Vector3(0f, 1.05f, 0f), new Vector3(1.65f, 2.1f, 0.62f), darkWoodMat);
-            CreateVisualPart(PrimitiveType.Cube, "Garis_Pintu_Lemari", lemari.transform, new Vector3(0f, 1.05f, -0.315f), new Vector3(0.02f, 2.0f, 0.01f), CreateMat(new Color(0.18f, 0.12f, 0.08f), 0.2f));
-            CreateVisualPart(PrimitiveType.Cube, "Handle_Lemari_L", lemari.transform, new Vector3(-0.09f, 1.05f, -0.33f), new Vector3(0.03f, 0.18f, 0.04f), metalMat);
-            CreateVisualPart(PrimitiveType.Cube, "Handle_Lemari_R", lemari.transform, new Vector3(0.09f, 1.05f, -0.33f), new Vector3(0.03f, 0.18f, 0.04f), metalMat);
+            lemari.transform.position = new Vector3(-5.2f, 0f, 1.48f);
+            CreateVisualPart(PrimitiveType.Cube, "Bodi_Lemari", lemari.transform, new Vector3(0f, 1.05f, 0f), new Vector3(1.55f, 2.1f, 0.60f), woodMat);
+            CreateVisualPart(PrimitiveType.Cube, "Garis_Pintu_Lemari", lemari.transform, new Vector3(0f, 1.05f, -0.305f), new Vector3(0.02f, 2.0f, 0.01f), darkWoodMat);
+            CreateVisualPart(PrimitiveType.Cube, "Handle_Lemari_L", lemari.transform, new Vector3(-0.09f, 1.05f, -0.32f), new Vector3(0.03f, 0.18f, 0.04f), metalMat);
+            CreateVisualPart(PrimitiveType.Cube, "Handle_Lemari_R", lemari.transform, new Vector3(0.09f, 1.05f, -0.32f), new Vector3(0.03f, 0.18f, 0.04f), metalMat);
 
-            // 4. Karakter 3D Ibu sedang istirahat telentang rapi (kepala tepat di atas bantal, menghadap langit-langit!)
+            // Karakter 3D Ibu telentang rapi di atas bantal
             GameObject ibuRoot = new GameObject("Karakter_Ibu");
             ibuRoot.transform.SetParent(bedroom.transform, false);
-            ibuRoot.transform.position = new Vector3(-6.65f, 0.72f, 0.22f);
+            ibuRoot.transform.position = new Vector3(-6.40f, 0.72f, -1.35f);
 
-            // Collider besar agar mudah diklik dari pintu kamar atau samping kasur
             BoxCollider ibuCol = ibuRoot.AddComponent<BoxCollider>();
             ibuCol.size = new Vector3(1.65f, 0.85f, 0.90f);
             ibuCol.center = new Vector3(-0.70f, 0.15f, 0f);
 
-            // Pivot tubuh Ibu: forward (+Z, wajah/dada) menghadap atas (+Y), up (+Y, kepala) ke arah bantal (-X)
             GameObject ibuBody = new GameObject("Body_Ibu_Pivot");
             ibuBody.transform.SetParent(ibuRoot.transform, false);
             ibuBody.transform.localPosition = Vector3.zero;
             ibuBody.transform.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.left);
 
-            Material matBaju = CreateMat(new Color(0.68f, 0.34f, 0.52f), 0.15f);   // gamis/baju ungu pastel
-            Material matHijab = CreateMat(new Color(0.88f, 0.72f, 0.78f), 0.15f);  // hijab merah muda lembut
+            Material matBaju = CreateMat(new Color(0.68f, 0.42f, 0.74f), 0.15f);
+            Material matHijab = CreateMat(new Color(0.92f, 0.65f, 0.74f), 0.15f);
             Material matKulit = CreateMat(new Color(0.90f, 0.76f, 0.64f), 0.15f);
 
-            CreateVisualPart(PrimitiveType.Cylinder, "Kaki_Ibu_L", ibuBody.transform, new Vector3(-0.10f, 0.34f, 0f), new Vector3(0.13f, 0.34f, 0.13f), matBaju);
-            CreateVisualPart(PrimitiveType.Cylinder, "Kaki_Ibu_R", ibuBody.transform, new Vector3(0.10f, 0.34f, 0f), new Vector3(0.13f, 0.34f, 0.13f), matBaju);
+            CreateVisualPart(PrimitiveType.Cylinder, "Kaki_Ibu_L", ibuBody.transform, new Vector3(-0.10f, 0.34f, 0f), new Vector3(0.13f, 0.34f, 0.13f), CreateMat(new Color(0.32f, 0.42f, 0.56f), 0.15f));
+            CreateVisualPart(PrimitiveType.Cylinder, "Kaki_Ibu_R", ibuBody.transform, new Vector3(0.10f, 0.34f, 0f), new Vector3(0.13f, 0.34f, 0.13f), CreateMat(new Color(0.32f, 0.42f, 0.56f), 0.15f));
             CreateVisualPart(PrimitiveType.Cube, "Badan_Ibu", ibuBody.transform, new Vector3(0f, 0.92f, 0f), new Vector3(0.38f, 0.56f, 0.22f), matBaju);
             CreateVisualPart(PrimitiveType.Cylinder, "Lengan_Ibu_L", ibuBody.transform, new Vector3(-0.24f, 0.88f, 0f), new Vector3(0.10f, 0.24f, 0.10f), matBaju);
             CreateVisualPart(PrimitiveType.Cylinder, "Lengan_Ibu_R", ibuBody.transform, new Vector3(0.24f, 0.88f, 0f), new Vector3(0.10f, 0.24f, 0.10f), matBaju);
             CreateVisualPart(PrimitiveType.Sphere, "Kepala_Ibu", ibuBody.transform, new Vector3(0f, 1.38f, 0f), new Vector3(0.26f, 0.28f, 0.26f), matKulit);
             CreateVisualPart(PrimitiveType.Sphere, "Hijab_Ibu", ibuBody.transform, new Vector3(0f, 1.41f, -0.02f), new Vector3(0.30f, 0.30f, 0.28f), matHijab);
 
-            // Balon dialog tepat di atas kasur saat tidur (otomatis naik saat Ibu berdiri)
             GameObject dlgCanvas = CreateWorldCanvas("Dialog_Ibu_Canvas", ibuRoot.transform, new Vector3(-0.6f, 0.85f, 0f), new Vector2(460f, 115f), 0.0022f, interactive: false);
             dlgCanvas.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
             GameObject dlgBg = CreatePanel(dlgCanvas.transform, "BG", new Color(0.12f, 0.14f, 0.20f, 0.92f), raycastTarget: false);
-            TMP_Text dlgTxt = CreateTMPText(dlgBg.transform, "Txt", "Ibu sedang istirahat (Zzz...)\nKlik Ibu untuk membangunkan!", 22, Color.white, Vector2.zero, new Vector2(410f, 95f));
+            TMP_Text dlgTxt = CreateTMPText(dlgBg.transform, "Txt", "Ibu sedang istirahat (Zzz...)\nKlik Ibu untuk membangunkan!", 22, Color.white, Vector2.zero, new Vector2(420f, 95f));
             dlgTxt.raycastTarget = false;
 
             MotherCharacterInteractable motherScript = ibuRoot.AddComponent<MotherCharacterInteractable>();
@@ -464,7 +464,7 @@ namespace SiagaGempaVR.Editor
             hinge.axis = Vector3.forward;
 
             CreateVisualPart(PrimitiveType.Cylinder, "Kabel_Lampu", lamp.transform, new Vector3(0f, 0.28f, 0f), new Vector3(0.02f, 0.28f, 0.02f), metalMat);
-            CreateVisualPart(PrimitiveType.Cylinder, "Kap_Lampu", lamp.transform, new Vector3(0f, 0f, 0f), new Vector3(0.42f, 0.09f, 0.42f), CreateMat(new Color(0.25f, 0.25f, 0.28f), 0.4f));
+            CreateVisualPart(PrimitiveType.Cylinder, "Kap_Lampu", lamp.transform, new Vector3(0f, 0f, 0f), new Vector3(0.42f, 0.09f, 0.42f), CreateMat(new Color(0.95f, 0.90f, 0.78f), 0.3f));
             CreateVisualPart(PrimitiveType.Sphere, "Bohlam", lamp.transform, new Vector3(0f, -0.07f, 0f), new Vector3(0.14f, 0.14f, 0.14f), CreateMat(new Color(1f, 0.96f, 0.80f), 0.9f));
             return rb;
         }
@@ -478,21 +478,19 @@ namespace SiagaGempaVR.Editor
         {
             GameObject kitchen = new GameObject("Zona_Dapur");
 
-            // Meja Dapur (L-shape)
-            CreateBoxMat("Meja_Dapur_Utama", new Vector3(2.4f, 0.42f, 3.45f), new Vector3(2.9f, 0.84f, 0.80f), counterMat, kitchen.transform);
-            CreateBoxMat("Top_Granit_Dapur", new Vector3(2.4f, 0.86f, 3.45f), new Vector3(2.96f, 0.06f, 0.86f), CreateMat(new Color(0.84f, 0.84f, 0.82f), 0.6f), kitchen.transform);
-            CreateBoxMat("Bak_Cuci_Piring", new Vector3(1.45f, 0.895f, 3.45f), new Vector3(0.56f, 0.02f, 0.44f), metalMat, kitchen.transform);
+            // Meja Dapur di dinding belakang (Z = 3.65, X = 1.9..4.9)
+            CreateBoxMat("Meja_Dapur_Utama", new Vector3(3.4f, 0.42f, 3.65f), new Vector3(3.1f, 0.84f, 0.80f), counterMat, kitchen.transform);
+            CreateBoxMat("Top_Granit_Dapur", new Vector3(3.4f, 0.86f, 3.65f), new Vector3(3.16f, 0.06f, 0.86f), CreateMat(new Color(0.88f, 0.88f, 0.86f), 0.6f), kitchen.transform);
+            CreateBoxMat("Bak_Cuci_Piring", new Vector3(2.45f, 0.895f, 3.65f), new Vector3(0.56f, 0.02f, 0.44f), metalMat, kitchen.transform);
 
-            // Kompor Gas 2 Tungku Detail (parent scale 1,1,1 agar semua detail tidak gepeng!)
+            // Kompor Gas 2 Tungku Detail (parent scale 1,1,1)
             Material matDarkIron = CreateMat(new Color(0.14f, 0.14f, 0.16f), 0.35f, 0.4f);
             Material matBrass = CreateMat(new Color(0.82f, 0.66f, 0.24f), 0.7f, 0.8f);
             GameObject kompor = new GameObject("Kompor_Gas");
             kompor.transform.SetParent(kitchen.transform, false);
-            kompor.transform.position = new Vector3(2.75f, 0.94f, 3.45f);
+            kompor.transform.position = new Vector3(3.85f, 0.94f, 3.65f);
 
-            // Bodi stainless kompor
             CreateVisualPart(PrimitiveType.Cube, "Bodi_Kompor", kompor.transform, Vector3.zero, new Vector3(0.92f, 0.11f, 0.54f), metalMat);
-            // Tungku kiri & kanan + tatakan silang besi + knob putar depan
             for (int side = -1; side <= 1; side += 2)
             {
                 float xOff = side * 0.23f;
@@ -501,12 +499,10 @@ namespace SiagaGempaVR.Editor
                 CreateVisualPart(PrimitiveType.Cube, $"Tatakan_B_{side}", kompor.transform, new Vector3(xOff, 0.082f, 0.02f), new Vector3(0.025f, 0.018f, 0.28f), matDarkIron);
                 CreateVisualPart(PrimitiveType.Cylinder, $"Knob_{side}", kompor.transform, new Vector3(xOff, 0f, -0.28f), new Vector3(0.055f, 0.025f, 0.055f), matDarkIron, Quaternion.Euler(90f, 0f, 0f));
             }
-            // Panci masak + tutup di atas tungku kiri
             CreateVisualPart(PrimitiveType.Cylinder, "Panci_Masak", kompor.transform, new Vector3(-0.23f, 0.175f, 0.02f), new Vector3(0.25f, 0.09f, 0.25f), CreateMat(new Color(0.68f, 0.72f, 0.76f), 0.75f, 0.7f));
             CreateVisualPart(PrimitiveType.Sphere, "Tutup_Knob_Panci", kompor.transform, new Vector3(-0.23f, 0.275f, 0.02f), new Vector3(0.05f, 0.04f, 0.05f), matDarkIron);
             CreateVisualPart(PrimitiveType.Cube, "Gagang_Panci", kompor.transform, new Vector3(-0.43f, 0.195f, 0.02f), new Vector3(0.18f, 0.025f, 0.035f), matDarkIron);
 
-            // Visual Api Kompor (oranye + inti biru)
             GameObject apiKompor = new GameObject("Visual_Api_Kompor");
             apiKompor.transform.SetParent(kompor.transform, false);
             apiKompor.transform.localPosition = new Vector3(-0.23f, 0.088f, 0.02f);
@@ -516,18 +512,18 @@ namespace SiagaGempaVR.Editor
             gasSwitch = kompor.AddComponent<HazardSwitchInteractable>();
             WireHazardSwitch(gasSwitch, HazardSwitchInteractable.HazardType.GasStove, apiKompor);
 
-            // Tabung Gas LPG 3kg (Hijau) + Regulator Kuningan + Selang Hitam
+            // Tabung Gas LPG 3kg (Hijau) di sudut kanan meja dapur
             GameObject lpg = new GameObject("Tabung_LPG");
             lpg.transform.SetParent(kitchen.transform);
-            lpg.transform.position = new Vector3(3.55f, 0f, 2.75f);
-            Material matLpg = CreateMat(new Color(0.26f, 0.64f, 0.32f), 0.45f);
+            lpg.transform.position = new Vector3(5.05f, 0f, 3.05f);
+            Material matLpg = CreateMat(new Color(0.32f, 0.68f, 0.26f), 0.45f);
             CreateVisualPart(PrimitiveType.Cylinder, "Bodi_LPG", lpg.transform, new Vector3(0f, 0.24f, 0f), new Vector3(0.28f, 0.22f, 0.28f), matLpg);
             CreateVisualPart(PrimitiveType.Sphere, "Bahu_LPG", lpg.transform, new Vector3(0f, 0.43f, 0f), new Vector3(0.27f, 0.14f, 0.27f), matLpg);
             CreateVisualPart(PrimitiveType.Cylinder, "Cincin_Atas_LPG", lpg.transform, new Vector3(0f, 0.52f, 0f), new Vector3(0.16f, 0.05f, 0.16f), matLpg);
             CreateVisualPart(PrimitiveType.Cylinder, "Regulator_LPG", lpg.transform, new Vector3(0f, 0.56f, 0f), new Vector3(0.06f, 0.05f, 0.06f), matBrass);
-            CreateBoxMat("Selang_Gas", new Vector3(3.35f, 0.72f, 3.12f), new Vector3(0.03f, 0.03f, 0.78f), matDarkIron, kitchen.transform);
+            CreateBoxMat("Selang_Gas", new Vector3(4.65f, 0.72f, 3.35f), new Vector3(0.75f, 0.03f, 0.03f), matDarkIron, kitchen.transform);
 
-            // Tombol Virtual Matikan Kompor + collider besar di seluruh kompor agar super mudah diklik!
+            // Collider langsung di Kompor + Tombol Merah
             BoxCollider komporCol = kompor.AddComponent<BoxCollider>();
             komporCol.size = new Vector3(0.95f, 0.35f, 0.60f);
             komporCol.center = new Vector3(0f, 0.12f, 0f);
@@ -537,13 +533,13 @@ namespace SiagaGempaVR.Editor
             soKDir.FindProperty("pressedOffset").vector3Value = Vector3.zero;
             soKDir.ApplyModifiedPropertiesWithoutUndo();
 
-            GameObject komporBtn = CreateVirtualButton("Tombol_Matikan_Kompor", new Vector3(2.98f, 0.96f, 3.05f), gasSwitch, "MATIKAN KOMPOR");
+            GameObject komporBtn = CreateVirtualButton("Tombol_Matikan_Kompor", new Vector3(4.05f, 0.96f, 3.22f), gasSwitch, "MATIKAN KOMPOR");
             komporBtnTransform = komporBtn.transform;
 
-            // Panel Listrik MCB Detail (parent scale 1,1,1 agar 4 saklar MCB & DIN rail terlihat jelas!)
+            // Panel Listrik MCB Detail di dinding kanan dapur (X = 5.34, Z = 1.9)
             GameObject panelMcb = new GameObject("Panel_Listrik_MCB");
             panelMcb.transform.SetParent(kitchen.transform, false);
-            panelMcb.transform.position = new Vector3(3.84f, 1.55f, 2.2f);
+            panelMcb.transform.position = new Vector3(5.34f, 1.55f, 1.9f);
 
             CreateVisualPart(PrimitiveType.Cube, "Box_MCB", panelMcb.transform, Vector3.zero, new Vector3(0.14f, 0.58f, 0.44f), CreateMat(new Color(0.76f, 0.79f, 0.82f), 0.45f, 0.3f));
             CreateVisualPart(PrimitiveType.Cube, "Rongga_Dalam_MCB", panelMcb.transform, new Vector3(-0.065f, 0f, 0f), new Vector3(0.03f, 0.48f, 0.36f), CreateMat(new Color(0.16f, 0.18f, 0.22f), 0.3f));
@@ -564,7 +560,6 @@ namespace SiagaGempaVR.Editor
             mcbSwitch = panelMcb.AddComponent<HazardSwitchInteractable>();
             WireHazardSwitch(mcbSwitch, HazardSwitchInteractable.HazardType.ElectricalPanel, lampuMcb);
 
-            // Collider besar di seluruh Panel MCB + Tombol Merah agar super mudah diklik dari jauh/dekat!
             BoxCollider mcbCol = panelMcb.AddComponent<BoxCollider>();
             mcbCol.size = new Vector3(0.28f, 0.64f, 0.50f);
             VirtualButtonInteractable mcbDirectBtn = panelMcb.AddComponent<VirtualButtonInteractable>();
@@ -575,7 +570,7 @@ namespace SiagaGempaVR.Editor
 
             GameObject mcbBtn = CreateVirtualButton(
                 "Tombol_Matikan_MCB",
-                new Vector3(3.68f, 1.38f, 2.2f),
+                new Vector3(5.18f, 1.38f, 1.9f),
                 mcbSwitch,
                 "MATIKAN MCB",
                 Quaternion.Euler(0f, 90f, 0f),
@@ -591,11 +586,9 @@ namespace SiagaGempaVR.Editor
             CreateBoxMat("Kusen_Kanan", doorCenter + new Vector3(0f, 1.05f, 0.54f), new Vector3(0.24f, 2.15f, 0.08f), frameMat, frameRoot.transform);
             CreateBoxMat("Kusen_Atas", doorCenter + new Vector3(0f, 2.12f, 0f), new Vector3(0.24f, 0.10f, 1.16f), frameMat, frameRoot.transform);
 
-            // Rambu EXIT hijau di atas pintu
             GameObject exitSign = CreateBoxMat("Rambu_EXIT", doorCenter + new Vector3(-0.14f, 2.38f, 0f), new Vector3(0.05f, 0.24f, 0.68f), CreateMat(new Color(0.12f, 0.62f, 0.28f), 0.3f), frameRoot.transform);
             CreateFloatingLabel(exitSign.transform, new Vector3(-0.04f, 0f, 0f), "EXIT / EVAKUASI", 0.002f, Quaternion.Euler(0f, -90f, 0f));
 
-            // Pivot & Daun Pintu
             GameObject pintuPivot = new GameObject("Pintu_Evakuasi_Pivot");
             pintuPivot.transform.position = doorCenter + new Vector3(0f, 0f, -0.5f);
 
@@ -610,6 +603,139 @@ namespace SiagaGempaVR.Editor
             soDoor.FindProperty("doorPivot").objectReferenceValue = pintuPivot.transform;
             soDoor.ApplyModifiedPropertiesWithoutUndo();
             return doorInteract;
+        }
+
+        private static Rigidbody[] BuildBookshelfAndProps(Vector3 pos, Material woodMat, Rigidbody lampRb)
+        {
+            GameObject shelf = new GameObject("Rak_Buku");
+            shelf.transform.position = pos;
+            CreateBoxMat("Sisi_Kiri_Rak", pos + new Vector3(0f, 0.9f, -0.56f), new Vector3(0.45f, 1.8f, 0.06f), woodMat, shelf.transform);
+            CreateBoxMat("Sisi_Kanan_Rak", pos + new Vector3(0f, 0.9f, 0.56f), new Vector3(0.45f, 1.8f, 0.06f), woodMat, shelf.transform);
+            CreateBoxMat("Papan_1", pos + new Vector3(0f, 0.55f, 0f), new Vector3(0.45f, 0.05f, 1.12f), woodMat, shelf.transform);
+            CreateBoxMat("Papan_2", pos + new Vector3(0f, 1.15f, 0f), new Vector3(0.45f, 0.05f, 1.12f), woodMat, shelf.transform);
+            CreateBoxMat("Papan_3", pos + new Vector3(0f, 1.78f, 0f), new Vector3(0.45f, 0.05f, 1.18f), woodMat, shelf.transform);
+
+            Color[] bookColors = {
+                new Color(0.75f, 0.22f, 0.22f),
+                new Color(0.22f, 0.42f, 0.72f),
+                new Color(0.25f, 0.58f, 0.32f),
+                new Color(0.85f, 0.65f, 0.20f)
+            };
+
+            Rigidbody[] rbs = new Rigidbody[6];
+            for (int i = 0; i < 4; i++)
+            {
+                GameObject buku = CreateBoxMat($"Buku_Dinamis_{i + 1}", pos + new Vector3(0.08f, 1.30f, -0.32f + i * 0.20f), new Vector3(0.22f, 0.24f, 0.07f), CreateMat(bookColors[i], 0.2f));
+                rbs[i] = buku.AddComponent<Rigidbody>();
+                rbs[i].mass = 0.4f;
+            }
+
+            GameObject vas = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            vas.name = "Vas_Dinamis";
+            vas.transform.position = pos + new Vector3(0.05f, 1.94f, 0.2f);
+            vas.transform.localScale = new Vector3(0.16f, 0.14f, 0.16f);
+            vas.GetComponent<Renderer>().sharedMaterial = CreateMat(new Color(0.86f, 0.84f, 0.78f), 0.7f);
+            rbs[4] = vas.AddComponent<Rigidbody>();
+            rbs[4].mass = 0.5f;
+
+            rbs[5] = lampRb;
+            return rbs;
+        }
+
+        private static void BuildWindow(Vector3 pos, Quaternion rot, Material frameMat, Transform parent)
+        {
+            GameObject win = new GameObject("Jendela");
+            win.transform.SetParent(parent);
+            win.transform.position = pos;
+            win.transform.rotation = rot;
+            CreateVisualPart(PrimitiveType.Cube, "Kaca", win.transform, Vector3.zero, new Vector3(1.5f, 1.1f, 0.04f), CreateMat(new Color(0.65f, 0.84f, 0.96f), 0.9f));
+            CreateVisualPart(PrimitiveType.Cube, "Bingkai_Atas", win.transform, new Vector3(0f, 0.56f, 0f), new Vector3(1.6f, 0.08f, 0.09f), frameMat);
+            CreateVisualPart(PrimitiveType.Cube, "Bingkai_Bawah", win.transform, new Vector3(0f, -0.56f, 0f), new Vector3(1.6f, 0.08f, 0.09f), frameMat);
+            CreateVisualPart(PrimitiveType.Cube, "Bingkai_Tengah", win.transform, Vector3.zero, new Vector3(0.06f, 1.12f, 0.08f), frameMat);
+        }
+
+        private static void BuildAssemblySign(Vector3 pos)
+        {
+            GameObject sign = new GameObject("Rambu_Titik_Kumpul");
+            sign.transform.position = pos;
+            CreateVisualPart(PrimitiveType.Cylinder, "Tiang_Rambu", sign.transform, new Vector3(0f, 1.1f, 0f), new Vector3(0.07f, 1.1f, 0.07f), CreateMat(new Color(0.45f, 0.48f, 0.50f), 0.6f));
+            CreateVisualPart(PrimitiveType.Cube, "Papan_Rambu", sign.transform, new Vector3(0f, 2.05f, 0f), new Vector3(0.06f, 0.55f, 0.95f), CreateMat(new Color(0.12f, 0.58f, 0.28f), 0.2f));
+            CreateFloatingLabel(sign.transform, new Vector3(-0.05f, 2.05f, 0f), "TITIK KUMPUL\nAMAN", 0.0022f, Quaternion.Euler(0f, -90f, 0f));
+        }
+
+        private static void BuildStylizedTree(Vector3 pos)
+        {
+            GameObject tree = new GameObject("Pohon_Halaman");
+            tree.transform.position = pos;
+            CreateVisualPart(PrimitiveType.Cylinder, "Batang", tree.transform, new Vector3(0f, 0.85f, 0f), new Vector3(0.26f, 0.85f, 0.26f), CreateMat(new Color(0.42f, 0.28f, 0.16f), 0.1f));
+            CreateVisualPart(PrimitiveType.Sphere, "Daun_1", tree.transform, new Vector3(0f, 2.0f, 0f), new Vector3(1.25f, 1.15f, 1.25f), CreateMat(new Color(0.22f, 0.52f, 0.22f), 0.1f));
+            CreateVisualPart(PrimitiveType.Sphere, "Daun_2", tree.transform, new Vector3(0.32f, 1.75f, 0.22f), new Vector3(0.88f, 0.80f, 0.88f), CreateMat(new Color(0.26f, 0.58f, 0.25f), 0.1f));
+        }
+
+        private static GameObject CreateVirtualButton(
+            string name, Vector3 pos, HazardSwitchInteractable hazard, string label,
+            Quaternion? labelRot = null, Vector3? labelOffset = null)
+        {
+            GameObject btnRoot = new GameObject(name);
+            btnRoot.transform.position = pos;
+            BoxCollider col = btnRoot.AddComponent<BoxCollider>();
+            col.size = new Vector3(0.30f, 0.22f, 0.30f);
+
+            GameObject cap = CreateVisualPart(PrimitiveType.Cube, "Cap_Tombol", btnRoot.transform, Vector3.zero, new Vector3(0.18f, 0.09f, 0.18f), CreateMat(new Color(0.85f, 0.22f, 0.22f), 0.4f));
+
+            VirtualButtonInteractable vBtn = btnRoot.AddComponent<VirtualButtonInteractable>();
+            SerializedObject so = new SerializedObject(vBtn);
+            so.FindProperty("buttonCap").objectReferenceValue = cap.transform;
+            so.FindProperty("indicatorRenderer").objectReferenceValue = cap.GetComponent<Renderer>();
+            so.FindProperty("linkedHazardSwitch").objectReferenceValue = hazard;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            if (!string.IsNullOrEmpty(label))
+            {
+                CreateFloatingLabel(btnRoot.transform, labelOffset ?? new Vector3(0f, 0.22f, 0f), label, 0.0015f, labelRot);
+            }
+            return btnRoot;
+        }
+
+        private static void WireHazardSwitch(HazardSwitchInteractable sw, HazardSwitchInteractable.HazardType type, GameObject activeVisual)
+        {
+            SerializedObject so = new SerializedObject(sw);
+            so.FindProperty("hazardType").enumValueIndex = (int)type;
+            so.FindProperty("activeHazardVisual").objectReferenceValue = activeVisual;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void CreateVRMenus(
+            SimulationUIController uiCtrl,
+            out GameObject briefingPanel,
+            out GameObject scorePanel,
+            out TMP_Text diffText,
+            out TMP_Text scoreText,
+            out TMP_Text timeText)
+        {
+            // Menu Utama tertanam rapi di dalam layar Smart TV 65" menghadap -X (ke arah Sofa!)
+            GameObject menuCanvas = CreateWorldCanvas("Menu_Utama_VR", null, new Vector3(1.06f, 1.38f, 1.65f), new Vector2(560f, 330f), 0.0031f);
+            menuCanvas.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            briefingPanel = CreatePanel(menuCanvas.transform, "Briefing_Panel", new Color(0.10f, 0.13f, 0.18f, 0.96f));
+            CreateTMPText(briefingPanel.transform, "Title", "SIAGAGEMPA VR\nSimulasi Mitigasi & Evakuasi", 30, Color.white, new Vector2(0f, 100f), new Vector2(500f, 80f));
+
+            Button btnStart = CreateUIButton(briefingPanel.transform, "Btn_Mulai", "MULAI SIMULASI", new Vector2(0f, 10f), new Vector2(300f, 60f), new Color(0.16f, 0.56f, 0.30f), out _);
+            UnityEventTools.AddPersistentListener(btnStart.onClick, uiCtrl.OnStartButtonClicked);
+
+            Button btnDiff = CreateUIButton(briefingPanel.transform, "Btn_Skala", "Skala: Sedang (6.0 SR)", new Vector2(0f, -75f), new Vector2(340f, 55f), new Color(0.28f, 0.32f, 0.38f), out diffText);
+            UnityEventTools.AddPersistentListener(btnDiff.onClick, uiCtrl.OnCycleDifficultyClicked);
+
+            // Papan Skor di Halaman Titik Kumpul Aman
+            GameObject scoreCanvas = CreateWorldCanvas("Papan_Skor_TitikKumpul", null, new Vector3(6.6f, 1.65f, -1.6f), new Vector2(480f, 320f), 0.0028f);
+            scoreCanvas.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            scorePanel = CreatePanel(scoreCanvas.transform, "Scoreboard_Panel", new Color(0.12f, 0.14f, 0.18f, 0.94f));
+            CreateTMPText(scorePanel.transform, "Score_Title", "EVAKUASI SELESAI", 30, Color.white, new Vector2(0f, 105f), new Vector2(440f, 50f));
+            scoreText = CreateTMPText(scorePanel.transform, "Score_Val", "Skor: 0 / 100", 34, Color.white, new Vector2(0f, 35f), new Vector2(400f, 55f));
+            timeText = CreateTMPText(scorePanel.transform, "Time_Val", "Waktu: 00:00", 26, new Color(0.85f, 0.85f, 0.85f), new Vector2(0f, -20f), new Vector2(400f, 45f));
+
+            Button btnRestart = CreateUIButton(scorePanel.transform, "Btn_Ulangi", "ULANGI SIMULASI", new Vector2(0f, -95f), new Vector2(280f, 55f), new Color(0.22f, 0.45f, 0.68f), out _);
+            UnityEventTools.AddPersistentListener(btnRestart.onClick, uiCtrl.OnRestartButtonClicked);
+            scorePanel.SetActive(false);
         }
 
         private static void BuildObjectivePointer(
@@ -765,180 +891,6 @@ namespace SiagaGempaVR.Editor
                 marksProp.GetArrayElementAtIndex(i).objectReferenceValue = rowMarks[i];
             }
             soHud.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static Rigidbody[] BuildBookshelfAndProps(Vector3 pos, Material woodMat, Rigidbody lampRb)
-        {
-            GameObject shelf = new GameObject("Rak_Buku");
-            shelf.transform.position = pos;
-            CreateBoxMat("Sisi_Kiri_Rak", pos + new Vector3(0f, 0.9f, -0.56f), new Vector3(0.45f, 1.8f, 0.06f), woodMat, shelf.transform);
-            CreateBoxMat("Sisi_Kanan_Rak", pos + new Vector3(0f, 0.9f, 0.56f), new Vector3(0.45f, 1.8f, 0.06f), woodMat, shelf.transform);
-            CreateBoxMat("Papan_1", pos + new Vector3(0f, 0.55f, 0f), new Vector3(0.45f, 0.05f, 1.12f), woodMat, shelf.transform);
-            CreateBoxMat("Papan_2", pos + new Vector3(0f, 1.15f, 0f), new Vector3(0.45f, 0.05f, 1.12f), woodMat, shelf.transform);
-            CreateBoxMat("Papan_3", pos + new Vector3(0f, 1.78f, 0f), new Vector3(0.45f, 0.05f, 1.18f), woodMat, shelf.transform);
-
-            Color[] bookColors = {
-                new Color(0.75f, 0.22f, 0.22f),
-                new Color(0.22f, 0.42f, 0.72f),
-                new Color(0.25f, 0.58f, 0.32f),
-                new Color(0.85f, 0.65f, 0.20f)
-            };
-
-            Rigidbody[] rbs = new Rigidbody[6];
-            for (int i = 0; i < 4; i++)
-            {
-                GameObject buku = CreateBoxMat($"Buku_Dinamis_{i + 1}", pos + new Vector3(0.08f, 1.30f, -0.32f + i * 0.20f), new Vector3(0.22f, 0.24f, 0.07f), CreateMat(bookColors[i], 0.2f));
-                rbs[i] = buku.AddComponent<Rigidbody>();
-                rbs[i].mass = 0.4f;
-            }
-
-            // Vas keramik di atas rak
-            GameObject vas = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            vas.name = "Vas_Dinamis";
-            vas.transform.position = pos + new Vector3(0.05f, 1.94f, 0.2f);
-            vas.transform.localScale = new Vector3(0.16f, 0.14f, 0.16f);
-            vas.GetComponent<Renderer>().sharedMaterial = CreateMat(new Color(0.86f, 0.84f, 0.78f), 0.7f);
-            rbs[4] = vas.AddComponent<Rigidbody>();
-            rbs[4].mass = 0.5f;
-
-            rbs[5] = lampRb;
-            return rbs;
-        }
-
-        private static void BuildWindow(Vector3 pos, Quaternion rot, Material frameMat, Transform parent)
-        {
-            GameObject win = new GameObject("Jendela");
-            win.transform.SetParent(parent);
-            win.transform.position = pos;
-            win.transform.rotation = rot;
-            CreateVisualPart(PrimitiveType.Cube, "Kaca", win.transform, Vector3.zero, new Vector3(1.5f, 1.1f, 0.04f), CreateMat(new Color(0.65f, 0.84f, 0.96f), 0.9f));
-            CreateVisualPart(PrimitiveType.Cube, "Bingkai_Atas", win.transform, new Vector3(0f, 0.56f, 0f), new Vector3(1.6f, 0.08f, 0.09f), frameMat);
-            CreateVisualPart(PrimitiveType.Cube, "Bingkai_Bawah", win.transform, new Vector3(0f, -0.56f, 0f), new Vector3(1.6f, 0.08f, 0.09f), frameMat);
-            CreateVisualPart(PrimitiveType.Cube, "Bingkai_Tengah", win.transform, Vector3.zero, new Vector3(0.06f, 1.12f, 0.08f), frameMat);
-        }
-
-        private static void BuildAssemblySign(Vector3 pos)
-        {
-            GameObject sign = new GameObject("Rambu_Titik_Kumpul");
-            sign.transform.position = pos;
-            CreateVisualPart(PrimitiveType.Cylinder, "Tiang_Rambu", sign.transform, new Vector3(0f, 1.1f, 0f), new Vector3(0.07f, 1.1f, 0.07f), CreateMat(new Color(0.45f, 0.48f, 0.50f), 0.6f));
-            CreateVisualPart(PrimitiveType.Cube, "Papan_Rambu", sign.transform, new Vector3(0f, 2.05f, 0f), new Vector3(0.06f, 0.55f, 0.95f), CreateMat(new Color(0.12f, 0.58f, 0.28f), 0.2f));
-            CreateFloatingLabel(sign.transform, new Vector3(-0.05f, 2.05f, 0f), "TITIK KUMPUL\nAMAN", 0.0022f, Quaternion.Euler(0f, -90f, 0f));
-        }
-
-        private static void BuildStylizedTree(Vector3 pos)
-        {
-            GameObject tree = new GameObject("Pohon_Halaman");
-            tree.transform.position = pos;
-            CreateVisualPart(PrimitiveType.Cylinder, "Batang", tree.transform, new Vector3(0f, 0.9f, 0f), new Vector3(0.28f, 0.9f, 0.28f), CreateMat(new Color(0.42f, 0.28f, 0.16f), 0.1f));
-            CreateVisualPart(PrimitiveType.Sphere, "Daun_1", tree.transform, new Vector3(0f, 2.1f, 0f), new Vector3(1.35f, 1.25f, 1.35f), CreateMat(new Color(0.20f, 0.48f, 0.22f), 0.1f));
-            CreateVisualPart(PrimitiveType.Sphere, "Daun_2", tree.transform, new Vector3(0.35f, 1.85f, 0.25f), new Vector3(0.95f, 0.85f, 0.95f), CreateMat(new Color(0.24f, 0.54f, 0.24f), 0.1f));
-        }
-
-        private static GameObject CreateVirtualButton(
-            string name, Vector3 pos, HazardSwitchInteractable hazard, string label,
-            Quaternion? labelRot = null, Vector3? labelOffset = null)
-        {
-            GameObject btnRoot = new GameObject(name);
-            btnRoot.transform.position = pos;
-            BoxCollider col = btnRoot.AddComponent<BoxCollider>();
-            col.size = new Vector3(0.30f, 0.22f, 0.30f);
-
-            GameObject cap = CreateVisualPart(PrimitiveType.Cube, "Cap_Tombol", btnRoot.transform, Vector3.zero, new Vector3(0.18f, 0.09f, 0.18f), CreateMat(new Color(0.85f, 0.22f, 0.22f), 0.4f));
-
-            VirtualButtonInteractable vBtn = btnRoot.AddComponent<VirtualButtonInteractable>();
-            SerializedObject so = new SerializedObject(vBtn);
-            so.FindProperty("buttonCap").objectReferenceValue = cap.transform;
-            so.FindProperty("indicatorRenderer").objectReferenceValue = cap.GetComponent<Renderer>();
-            so.FindProperty("linkedHazardSwitch").objectReferenceValue = hazard;
-            so.ApplyModifiedPropertiesWithoutUndo();
-
-            if (!string.IsNullOrEmpty(label))
-            {
-                CreateFloatingLabel(btnRoot.transform, labelOffset ?? new Vector3(0f, 0.22f, 0f), label, 0.0015f, labelRot);
-            }
-            return btnRoot;
-        }
-
-        private static void WireHazardSwitch(HazardSwitchInteractable sw, HazardSwitchInteractable.HazardType type, GameObject activeVisual)
-        {
-            SerializedObject so = new SerializedObject(sw);
-            so.FindProperty("hazardType").enumValueIndex = (int)type;
-            so.FindProperty("activeHazardVisual").objectReferenceValue = activeVisual;
-            so.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static void CreateNPCGuide(Vector3 pos, EvacuationManager evacMgr)
-        {
-            GameObject npc = new GameObject("NPC_Petugas_Siaga");
-            npc.transform.position = pos;
-            npc.transform.rotation = Quaternion.Euler(0f, -135f, 0f);
-            CapsuleCollider col = npc.AddComponent<CapsuleCollider>();
-            col.center = new Vector3(0f, 0.9f, 0f);
-            col.height = 1.8f;
-            col.radius = 0.35f;
-
-            Material matUniform = CreateMat(new Color(0.16f, 0.24f, 0.38f), 0.2f);
-            Material matVest = CreateMat(new Color(0.95f, 0.45f, 0.10f), 0.3f);
-            Material matSkin = CreateMat(new Color(0.88f, 0.74f, 0.62f), 0.15f);
-            Material matBoots = CreateMat(new Color(0.12f, 0.12f, 0.14f), 0.3f);
-
-            // Kaki, badan, rompi siaga BPBD, tangan, kepala, helm
-            CreateVisualPart(PrimitiveType.Cylinder, "Kaki_Kiri", npc.transform, new Vector3(-0.11f, 0.38f, 0f), new Vector3(0.14f, 0.38f, 0.14f), matUniform);
-            CreateVisualPart(PrimitiveType.Cylinder, "Kaki_Kanan", npc.transform, new Vector3(0.11f, 0.38f, 0f), new Vector3(0.14f, 0.38f, 0.14f), matUniform);
-            CreateVisualPart(PrimitiveType.Cube, "Sepatu_Kiri", npc.transform, new Vector3(-0.11f, 0.05f, 0.04f), new Vector3(0.14f, 0.10f, 0.22f), matBoots);
-            CreateVisualPart(PrimitiveType.Cube, "Sepatu_Kanan", npc.transform, new Vector3(0.11f, 0.05f, 0.04f), new Vector3(0.14f, 0.10f, 0.22f), matBoots);
-            CreateVisualPart(PrimitiveType.Cube, "Torso_Rompi", npc.transform, new Vector3(0f, 1.05f, 0f), new Vector3(0.42f, 0.56f, 0.24f), matVest);
-            CreateVisualPart(PrimitiveType.Cylinder, "Lengan_Kiri", npc.transform, new Vector3(-0.27f, 1.02f, 0f), new Vector3(0.11f, 0.26f, 0.11f), matUniform);
-            CreateVisualPart(PrimitiveType.Cylinder, "Lengan_Kanan", npc.transform, new Vector3(0.27f, 1.02f, 0f), new Vector3(0.11f, 0.26f, 0.11f), matUniform);
-            CreateVisualPart(PrimitiveType.Sphere, "Kepala_NPC", npc.transform, new Vector3(0f, 1.52f, 0f), new Vector3(0.28f, 0.30f, 0.28f), matSkin);
-            CreateVisualPart(PrimitiveType.Sphere, "Helm_Siaga", npc.transform, new Vector3(0f, 1.62f, 0f), new Vector3(0.32f, 0.18f, 0.33f), matVest);
-
-            // Balon Dialog World Space
-            GameObject canvasObj = CreateWorldCanvas("Dialog_NPC_Canvas", npc.transform, new Vector3(0f, 2.15f, 0f), new Vector2(460f, 140f), 0.0024f);
-            GameObject bg = CreatePanel(canvasObj.transform, "Dialog_BG", new Color(0.12f, 0.16f, 0.22f, 0.92f));
-            TMP_Text txt = CreateTMPText(bg.transform, "Dialog_Text", "Halo! Klik saya (Petugas Siaga)\nuntuk panduan mitigasi gempa!", 22, Color.white, Vector2.zero, new Vector2(420f, 110f));
-
-            NPCGuideInteractable npcScript = npc.AddComponent<NPCGuideInteractable>();
-            SerializedObject soNpc = new SerializedObject(npcScript);
-            soNpc.FindProperty("evacuationManager").objectReferenceValue = evacMgr;
-            soNpc.FindProperty("dialogueBubble").objectReferenceValue = canvasObj;
-            soNpc.FindProperty("dialogueText").objectReferenceValue = txt;
-            soNpc.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static void CreateVRMenus(
-            SimulationUIController uiCtrl,
-            out GameObject briefingPanel,
-            out GameObject warningPanel,
-            out GameObject scorePanel,
-            out TMP_Text diffText,
-            out TMP_Text scoreText,
-            out TMP_Text timeText)
-        {
-            // Menu Utama tertanam rapi di dalam layar Smart TV di depan sofa!
-            GameObject menuCanvas = CreateWorldCanvas("Menu_Utama_VR", null, new Vector3(-1.2f, 1.38f, 3.29f), new Vector2(560f, 330f), 0.0031f);
-            briefingPanel = CreatePanel(menuCanvas.transform, "Briefing_Panel", new Color(0.10f, 0.13f, 0.18f, 0.96f));
-            CreateTMPText(briefingPanel.transform, "Title", "SIAGAGEMPA VR\nSimulasi Mitigasi & Evakuasi", 30, Color.white, new Vector2(0f, 100f), new Vector2(500f, 80f));
-
-            Button btnStart = CreateUIButton(briefingPanel.transform, "Btn_Mulai", "MULAI SIMULASI", new Vector2(0f, 10f), new Vector2(300f, 60f), new Color(0.16f, 0.56f, 0.30f), out _);
-            UnityEventTools.AddPersistentListener(btnStart.onClick, uiCtrl.OnStartButtonClicked);
-
-            Button btnDiff = CreateUIButton(briefingPanel.transform, "Btn_Skala", "Skala: Sedang (6.0 SR)", new Vector2(0f, -75f), new Vector2(340f, 55f), new Color(0.28f, 0.32f, 0.38f), out diffText);
-            UnityEventTools.AddPersistentListener(btnDiff.onClick, uiCtrl.OnCycleDifficultyClicked);
-
-            warningPanel = null;
-
-            GameObject scoreCanvas = CreateWorldCanvas("Papan_Skor_TitikKumpul", null, new Vector3(7.2f, 1.65f, 0f), new Vector2(480f, 320f), 0.0028f);
-            scoreCanvas.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
-            scorePanel = CreatePanel(scoreCanvas.transform, "Scoreboard_Panel", new Color(0.12f, 0.14f, 0.18f, 0.94f));
-            CreateTMPText(scorePanel.transform, "Score_Title", "EVAKUASI SELESAI", 30, Color.white, new Vector2(0f, 105f), new Vector2(440f, 50f));
-            scoreText = CreateTMPText(scorePanel.transform, "Score_Val", "Skor: 0 / 100", 34, Color.white, new Vector2(0f, 35f), new Vector2(400f, 55f));
-            timeText = CreateTMPText(scorePanel.transform, "Time_Val", "Waktu: 00:00", 26, new Color(0.85f, 0.85f, 0.85f), new Vector2(0f, -20f), new Vector2(400f, 45f));
-
-            Button btnRestart = CreateUIButton(scorePanel.transform, "Btn_Ulangi", "ULANGI SIMULASI", new Vector2(0f, -95f), new Vector2(280f, 55f), new Color(0.22f, 0.45f, 0.68f), out _);
-            UnityEventTools.AddPersistentListener(btnRestart.onClick, uiCtrl.OnRestartButtonClicked);
-            scorePanel.SetActive(false);
         }
 
         // ==================== HELPER UI & MATERIAL ====================
